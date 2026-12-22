@@ -1,0 +1,73 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/character_data.gd" id="1_char"]
+[ext_resource type="PackedScene" path="res://assets/characters/guests/raver.scn" id="2_model"]
+[ext_resource type="Script" path="res://scripts/fighter/move_data.gd" id="3_moves"]
+[ext_resource type="Resource" path="res://data/moves/kenji/jab.tres" id="4_m0"]
+[ext_resource type="Resource" path="res://data/moves/kenji/straight.tres" id="5_m1"]
+[ext_resource type="Resource" path="res://data/moves/kenji/mid_kick.tres" id="6_m2"]
+[ext_resource type="Resource" path="res://data/moves/kenji/roundhouse.tres" id="7_m3"]
+[ext_resource type="Resource" path="res://data/moves/kenji/crouch_jab.tres" id="8_m4"]
+[ext_resource type="Resource" path="res://data/moves/kenji/low_kick.tres" id="9_m5"]
+[ext_resource type="Resource" path="res://data/moves/kenji/uppercut.tres" id="10_m6"]
+[ext_resource type="Resource" path="res://data/moves/kenji/sweep.tres" id="11_m7"]
+[ext_resource type="Resource" path="res://data/moves/kenji/jump_jab.tres" id="12_m8"]
+[ext_resource type="Resource" path="res://data/moves/kenji/jump_hammer.tres" id="13_m9"]
+[ext_resource type="Resource" path="res://data/moves/kenji/jump_kick.tres" id="14_m10"]
+[ext_resource type="Resource" path="res://data/moves/kenji/flying_kick.tres" id="15_m11"]
+[ext_resource type="Resource" path="res://data/moves/kenji/advancing_straight.tres" id="16_m12"]
+[ext_resource type="Resource" path="res://data/moves/kenji/snap_kick.tres" id="17_m13"]
+[ext_resource type="Resource" path="res://data/moves/kenji/ki_blast.tres" id="18_m14"]
+[ext_resource type="Resource" path="res://data/moves/kenji/rising_dragon.tres" id="19_m15"]
+[ext_resource type="Resource" path="res://data/moves/kenji/dragon_barrage.tres" id="20_m16"]
+[ext_resource type="Resource" path="res://data/moves/kenji/dragon_finish.tres" id="21_m17"]
+
+[resource]
+script = ExtResource("1_char")
+id = &"raver"
+display_name = "Raver"
+archetype = "Guest"
+description = "A guest from the Rounds arena, borrowed for a night. Fights with Kenji's all-rounder game while their own moveset is sorted."
+select_order = 8
+model_scene = ExtResource("2_model")
+placeholder_color = Color(0.75, 0.3, 0.85, 1)
+victory_animations = Array[StringName]([&"fight/victory_bow", &"fight/victory_fist_pump"])
+intro_animation = &"fight/intro_salute"
+intro_expression = &"guard"
+intro_lines = PackedStringArray("The floor is mine tonight.", "Rave hard, fight harder.", "Let's see those rounds3d moves.")
+win_quotes = PackedStringArray("Dance's over.", "Back to the arena with me.", "You couldn't keep up with the beat.")
+power_rating = 0.55
+speed_rating = 0.55
+realistic_shading = true
+combo_trials = Array[Dictionary]([{
+&"corner": false,
+&"name": "Jab String",
+&"steps": PackedStringArray("LP", "LP", "HP"),
+&"tip": "Jabs chain into each other and into the straight."
+}, {
+&"corner": false,
+&"name": "Snap Kick Rush",
+&"steps": PackedStringArray("6LK", "6HP"),
+&"tip": "Hold forward: the snap kick chains into the advancing straight."
+}, {
+&"corner": false,
+&"name": "Fireball Confirm",
+&"steps": PackedStringArray("LP", "HP", "236P"),
+&"tip": "Cancel the straight into Ki Blast as it hits."
+}, {
+&"corner": false,
+&"name": "Rising Dragon",
+&"steps": PackedStringArray("2LP", "2LP", "623P"),
+&"tip": "Low jabs, then cancel into the dragon punch."
+}, {
+&"corner": true,
+&"name": "Corner Splat",
+&"steps": PackedStringArray("HK", "WALL", "6LK", "6HP"),
+&"tip": "A roundhouse near the edge splats them: walk in and follow up."
+}, {
+&"corner": false,
+&"name": "Dragon Barrage",
+&"steps": PackedStringArray("LP", "HP", "236236P"),
+&"tip": "With a full meter, cancel the straight into the super."
+}])
+moves = Array[ExtResource("3_moves")]([ExtResource("4_m0"), ExtResource("5_m1"), ExtResource("6_m2"), ExtResource("7_m3"), ExtResource("8_m4"), ExtResource("9_m5"), ExtResource("10_m6"), ExtResource("11_m7"), ExtResource("12_m8"), ExtResource("13_m9"), ExtResource("14_m10"), ExtResource("15_m11"), ExtResource("16_m12"), ExtResource("17_m13"), ExtResource("18_m14"), ExtResource("19_m15"), ExtResource("20_m16"), ExtResource("21_m17")])

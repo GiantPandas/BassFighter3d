@@ -47,6 +47,22 @@ const ROUTINES := {
 	&"brutus": [["idle", 2.2, &"ual2/Idle_FoldArms", 1.0], ["move", "214P"], ["idle", 1.6],
 		["move", "236P"], ["idle", 1.4], ["move", "6HP"], ["idle", 1.0],
 		["clip", &"fight/victory_flex", 2.6], ["idle", 1.6, &"ual2/Idle_FoldArms", 1.0]],
+	# Guests (shared skeleton, Kenji's moveset until their own is sorted): short
+	# personality beats off the shared clip bank, ending in the victory bow.
+	&"raver": [["idle", 0.8, &"fight/guard", 1.2], ["clip", &"ual1/Dance", 4.0], ["idle", 0.6],
+		["move", "LP"], ["move", "HP"], ["idle", 0.5], ["clip", &"fight/victory_bow", 3.0], ["idle", 0.8]],
+	&"spacechad": [["idle", 1.0, &"ual1/Idle_Torch", 1.0], ["move", "236P"], ["idle", 0.7],
+		["move", "623P"], ["idle", 0.8], ["clip", &"fight/victory_bow", 3.0], ["idle", 0.9]],
+	&"beefytommy": [["idle", 1.4, &"ual2/Idle_FoldArms", 1.0], ["move", "6HP"], ["idle", 1.0],
+		["move", "2HP"], ["idle", 0.9], ["clip", &"fight/victory_flex", 2.6],
+		["idle", 1.2, &"ual2/Idle_FoldArms", 1.0]],
+	&"coolduck": [["idle", 0.8, &"fight/walk_guard", 0.7], ["move", "6LK"], ["idle", 0.5],
+		["move", "6HP"], ["idle", 0.6], ["clip", &"fight/victory_bow", 3.0], ["idle", 0.9]],
+	&"kite": [["idle", 0.7, &"fight/guard", 1.4], ["move", "LP"], ["move", "LP"], ["move", "6LK"],
+		["idle", 0.5], ["move", "623P"], ["idle", 0.7], ["clip", &"fight/victory_bow", 3.0]],
+	&"austrim0": [["idle", 0.9, &"ual1/Pistol_Aim_Neutral", 1.0], ["clip", &"ual1/Pistol_Shoot", 1.2],
+		["idle", 0.6], ["move", "HP"], ["idle", 0.7], ["clip", &"ual1/Pistol_Reload", 1.5],
+		["idle", 0.8], ["clip", &"fight/victory_bow", 3.0]],
 }
 const REST_ANGLE := 0.75 # radians: 3/4 view while idle
 const ATTACK_ANGLE := 1.35 # side-on while attacking
