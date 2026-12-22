@@ -37,15 +37,15 @@ const SFX := {
 	&"ui_back": ["back_001"],
 }
 const MUSIC := {
-	&"menu": "menu_space_battle",
-	&"fight": "fight_heavy_battle_2",
-	&"dojo": "fight_dojo_determination",
+	&"menu": "menu_pixelated_thump",
+	&"fight": "fight_heavy_pixelated_thump",
+	&"dojo": "fight_dojo_jazz_droid",
 	&"rooftop": "fight_rooftop_ass_city",
 	&"temple": "fight_temple_hardees_remix",
 	&"beach": "fight_beach_pixelated_thump",
 	&"market": "fight_market_jazz_droid",
-	&"train": "fight_train_determined_pursuit",
-	&"courtyard": "fight_courtyard_dragon_dance",
+	&"train": "fight_train_hardees_turnpike",
+	&"courtyard": "fight_courtyard_ass_city",
 }
 const SFX_VOICES := 16
 const MUSIC_FADE := 1.2
