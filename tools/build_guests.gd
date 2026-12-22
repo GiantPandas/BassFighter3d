@@ -187,16 +187,33 @@ func _build(id: StringName, source_path: String, output_path: String) -> void:
 		triangles += int(mesh.surface_get_array_index_len(0) / 3)
 		var src_skin := src_mesh.skin
 		var skin := Skin.new()
+		# Bind slot g MUST hold bone g. The renderer indexes its bone-transform buffer
+		# by bind slot (Skeleton3D uploads `global_pose * bind_pose` per slot, and a
+		# slot whose name is missing from the skeleton is an error), and the remapped
+		# meshes' bone values index that buffer directly — so slot order IS skinning.
+		# Adding binds in source-skin order breaks the invariant whenever the export's
+		# joint order differs from the game skeleton's: the RaverRounds3D rigs interleave
+		# 4 IK hand bones right after `root`, which shifted 27-54% of weight entries onto
+		# the wrong bone. That is invisible at rest (bind pose == rest pose collapses
+		# every slot's upload to the same transform) but tears the mesh under any clip.
+		var src_bind_by_name := {}
 		for i in src_skin.get_bind_count():
-			var bone_name := src_skin.get_bind_name(i)
-			if bone_name == &"":
-				bone_name = src_sk.get_bone_name(src_skin.get_bind_bone(i))
-			var new_bone := sk.find_bone(bone_name)
-			if new_bone < 0:
+			var bn := src_skin.get_bind_name(i)
+			if bn == &"":
+				bn = src_sk.get_bone_name(src_skin.get_bind_bone(i))
+			if not src_bind_by_name.has(bn):
+				src_bind_by_name[bn] = i
+		skin.set_bind_count(sk.get_bone_count())
+		for g in sk.get_bone_count():
+			var bone_name := sk.get_bone_name(g)
+			if not src_bind_by_name.has(bone_name):
 				dropped += 1
 				continue
-			var to_skeleton: Transform3D = src_globals[bone_name] * src_skin.get_bind_pose(i)
-			skin.add_named_bind(bone_name, globals[new_bone].affine_inverse() * shift * to_skeleton)
+			var src_i: int = src_bind_by_name[bone_name]
+			var to_skeleton: Transform3D = src_globals[bone_name] * src_skin.get_bind_pose(src_i)
+			skin.set_bind_name(g, bone_name)
+			skin.set_bind_bone(g, g)
+			skin.set_bind_pose(g, globals[g].affine_inverse() * shift * to_skeleton)
 		var mi := MeshInstance3D.new()
 		mi.name = src_mesh.name
 		mi.mesh = mesh
