@@ -6,6 +6,19 @@ extends Node
 
 const SFX_DIR := "res://assets/audio/sfx/"
 const FIGHTER_VOICE_DIR := "res://assets/audio/voice/fighters/"
+
+## Stopgap for the guest voices (handoff Gap #2): fighters without their own takes
+## of a kind borrow these. The guests fight with Kenji's moveset, so they borrow his
+## shouts until their own <id>_<kind>_N.ogg files are recorded — a guest's own files
+## take priority per kind, so recorded takes replace the borrowed ones file by file.
+const SHOUT_BORROWS := {
+	&"raver": &"kenji",
+	&"spacechad": &"kenji",
+	&"beefytommy": &"kenji",
+	&"coolduck": &"kenji",
+	&"kite": &"kenji",
+	&"austrim0": &"kenji",
+}
 const VOICE_DIR := "res://assets/audio/voice/"
 const MUSIC_DIR := "res://assets/audio/music/"
 const SFX := {
@@ -105,17 +118,25 @@ func sfx(sound: StringName, volume_db: float = 0.0, pitch: float = 1.0) -> void:
 	player.play()
 
 
+## Takes for one "<id>_<kind>" key, numbered 1..8; empty when none exist.
+func _load_shout_takes(key: String) -> Array[AudioStream]:
+	var takes: Array[AudioStream] = []
+	for n in range(1, 9):
+		var path := FIGHTER_VOICE_DIR + "%s_%d.ogg" % [key, n]
+		if ResourceLoader.exists(path):
+			takes.append(load(path))
+	return takes
+
+
 ## A fighter's shout: a random take of assets/audio/voice/fighters/<id>_<kind>_N.ogg
 ## (kinds: "special", "super", "ko"). Silently does nothing if there are none. Returns the
 ## player it started (FighterModel.speak moves the mouth with it), or null.
 func shout(fighter_id: StringName, kind: String, volume_db: float = 0.0) -> AudioStreamPlayer:
 	var key := "%s_%s" % [fighter_id, kind]
 	if not _shouts.has(key):
-		var takes: Array[AudioStream] = []
-		for n in range(1, 9):
-			var path := FIGHTER_VOICE_DIR + "%s_%d.ogg" % [key, n]
-			if ResourceLoader.exists(path):
-				takes.append(load(path))
+		var takes: Array[AudioStream] = _load_shout_takes(key)
+		if takes.is_empty() and SHOUT_BORROWS.has(fighter_id):
+			takes = _load_shout_takes("%s_%s" % [SHOUT_BORROWS[fighter_id], kind])
 		_shouts[key] = takes
 	var streams: Array = _shouts[key]
 	if streams.is_empty():
