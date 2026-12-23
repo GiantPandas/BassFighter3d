@@ -74,7 +74,25 @@ def side_of(name):
     return None
 
 
-FINGER_ORDER = {"1": "01", "2": "02", "3": "03", "4": "04_leaf", "0": "01", "end": "04_leaf", "leaf": "04_leaf"}
+def _strip_side(n, side):
+    """Remove the side indicator from an already-normalized (alnum, lowercase) name."""
+    spelled = "left" if side == "l" else "right"
+    n = re.sub(spelled + r"$", "", n)   # spelled-out suffix
+    n = re.sub(r"^" + spelled, "", n)   # spelled-out prefix
+    if n.endswith(side):                # single-char suffix (_l / _r)
+        n = n[:-1]
+    return n
+
+
+def _seg_norm(seg):
+    """Normalize a finger-segment token to the game's naming (01..03, 04_leaf)."""
+    s = seg.lower()
+    if s in ("end", "leaf"):
+        return "04_leaf"
+    if s.isdigit():
+        v = int(s)
+        return "04_leaf" if v >= 4 else "%02d" % v
+    return "01"
 
 
 def map_bones(src_names, tgt_names, cfg, mirror):
@@ -96,13 +114,14 @@ def map_bones(src_names, tgt_names, cfg, mirror):
             if c in explicit:
                 tgt = explicit[c]
                 break
-        # 2) finger chains: <fingerword><segment>
-        if tgt is None:
+        # 2) finger chains: <fingerword><segment>, side-stripped + multi-digit
+        if tgt is None and side:
+            core = _strip_side(norm, side)
             for word, base in fingers.items():
-                m = re.search(word + r"(\d|end)?$", norm)
-                if m and side:
+                m = re.search(word + r"(\d+|end|leaf)?$", core)
+                if m:
                     seg = m.group(1) or "1"
-                    tgt = f"{base}_{FINGER_ORDER.get(seg, '01')}_{side}"
+                    tgt = f"{base}_{_seg_norm(seg)}_{side}"
                     break
         # 3) ordered substring rules
         if tgt is None:
