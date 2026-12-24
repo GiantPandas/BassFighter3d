@@ -8,9 +8,10 @@ const SFX_DIR := "res://assets/audio/sfx/"
 const FIGHTER_VOICE_DIR := "res://assets/audio/voice/fighters/"
 
 ## Stopgap for the guest voices (handoff Gap #2): fighters without their own takes
-## of a kind borrow these. The guests fight with Kenji's moveset, so they borrow his
-## shouts until their own <id>_<kind>_N.ogg files are recorded — a guest's own files
-## take priority per kind, so recorded takes replace the borrowed ones file by file.
+## of a kind borrow these. The guests have no takes of their own yet, so they all
+## borrow Kenji's shouts until their <id>_<kind>_N.ogg files are recorded — a guest's
+## own files take priority per kind, so recorded takes replace the borrowed ones file
+## by file. Shouts follow the guest's persona, not the moveset they borrow.
 const SHOUT_BORROWS := {
 	&"raver": &"kenji",
 	&"spacechad": &"kenji",

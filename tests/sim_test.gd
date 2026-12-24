@@ -1715,8 +1715,15 @@ func showcase_tests() -> void:
 		for f in 420: # 7 s of routine
 			show.process(1.0 / 60.0)
 			steps_seen[show._index] = true
-		progressed.append(steps_seen.size() >= 4 and show.data == gs.roster[i])
+		progressed.append(steps_seen.size() >= 4 and show.data == cs._order[i])
 	check("Character select: each fighter performs a personality routine", not progressed.has(false), str(progressed))
+	# The screen shows the guests on top and the core cast below, covering the whole roster.
+	var guest_count: int = gs.roster.filter(func(c: CharacterData) -> bool: return c.archetype == "Guest").size()
+	var guests_top: bool = cs._order.slice(0, guest_count).all(func(c: CharacterData) -> bool: return c.archetype == "Guest")
+	var cast_below: bool = cs._order.slice(guest_count).all(func(c: CharacterData) -> bool: return c.archetype != "Guest")
+	check("Character select: guests sit on top, the core cast below",
+		guests_top and cast_below and cs._order.size() == gs.roster.size(),
+		str(cs._order.map(func(c: CharacterData) -> StringName: return c.id)))
 
 	# The main menu shows fighters in close-up, one after another, everyone before a repeat.
 	change_scene_to_file("res://scenes/main_menu.tscn")

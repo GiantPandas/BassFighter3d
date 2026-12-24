@@ -1,32 +1,50 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/character_select.gd" id="1_select"]
+[ext_resource type="Shader" path="res://assets/ui/select_bg.gdshader" id="2_bg"]
+
+[sub_resource type="ShaderMaterial" id="BgMat"]
+shader = ExtResource("2_bg")
 
 [sub_resource type="StyleBoxFlat" id="InfoPanel"]
-bg_color = Color(0.05, 0.05, 0.08, 0.85)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.95, 0.75, 0.2, 0.6)
-corner_radius_top_left = 10
-corner_radius_top_right = 10
-corner_radius_bottom_right = 10
-corner_radius_bottom_left = 10
+bg_color = Color(0.045, 0.05, 0.075, 0.9)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.95, 0.75, 0.2, 0.8)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
 content_margin_left = 30.0
 content_margin_top = 24.0
 content_margin_right = 30.0
 content_margin_bottom = 24.0
 
 [sub_resource type="StyleBoxFlat" id="StatBack"]
-bg_color = Color(0.15, 0.15, 0.18, 1)
+bg_color = Color(0.1, 0.1, 0.13, 1)
 corner_radius_top_left = 4
 corner_radius_top_right = 4
 corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
 
-[sub_resource type="StyleBoxFlat" id="StatFill"]
-bg_color = Color(1, 0.78, 0.2, 1)
+[sub_resource type="StyleBoxFlat" id="StatFillPower"]
+bg_color = Color(1, 0.5, 0.22, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StatFillSpeed"]
+bg_color = Color(0.35, 0.85, 1, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StatFillHealth"]
+bg_color = Color(0.45, 0.95, 0.5, 1)
 corner_radius_top_left = 4
 corner_radius_top_right = 4
 corner_radius_bottom_right = 4
@@ -48,6 +66,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+material = SubResource("BgMat")
 color = Color(0.04, 0.045, 0.07, 1)
 
 [node name="Margin" type="MarginContainer" parent="."]
@@ -68,9 +87,19 @@ theme_override_constants/separation = 20
 
 [node name="Title" type="Label" parent="Margin/VBox"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 60
+theme_override_colors/outline_color = Color(0, 0, 0, 0.65)
+theme_override_constants/outline_size = 10
+theme_override_font_sizes/font_size = 64
 text = "SELECT YOUR FIGHTER"
 horizontal_alignment = 1
+
+[node name="TitleBar" type="CenterContainer" parent="Margin/VBox"]
+layout_mode = 2
+
+[node name="Bar" type="ColorRect" parent="Margin/VBox/TitleBar"]
+custom_minimum_size = Vector2(460, 5)
+layout_mode = 2
+color = Color(0.95, 0.75, 0.2, 0.9)
 
 [node name="Main" type="HBoxContainer" parent="Margin/VBox"]
 layout_mode = 2
@@ -82,8 +111,8 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(250, 0)
 layout_mode = 2
 size_flags_vertical = 4
-theme_override_constants/h_separation = 18
-theme_override_constants/v_separation = 18
+theme_override_constants/h_separation = 14
+theme_override_constants/v_separation = 14
 
 [node name="Preview" type="SubViewportContainer" parent="Margin/VBox/Main"]
 layout_mode = 2
@@ -113,12 +142,14 @@ theme_override_constants/separation = 12
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.85, 0.3, 1)
+theme_override_colors/outline_color = Color(0, 0, 0, 0.7)
+theme_override_constants/outline_size = 8
 theme_override_font_sizes/font_size = 64
 
 [node name="ArchetypeLabel" type="Label" parent="Margin/VBox/Main/Info/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.75, 0.75, 0.8, 1)
+theme_override_colors/font_color = Color(0.78, 0.78, 0.84, 1)
 theme_override_font_sizes/font_size = 28
 
 [node name="DescriptionLabel" type="Label" parent="Margin/VBox/Main/Info/VBox"]
@@ -136,6 +167,7 @@ columns = 2
 
 [node name="PowerLabel" type="Label" parent="Margin/VBox/Main/Info/VBox/Stats"]
 layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.62, 0.35, 1)
 theme_override_font_sizes/font_size = 22
 text = "POWER"
 
@@ -146,12 +178,13 @@ layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
 theme_override_styles/background = SubResource("StatBack")
-theme_override_styles/fill = SubResource("StatFill")
+theme_override_styles/fill = SubResource("StatFillPower")
 max_value = 1.0
 show_percentage = false
 
 [node name="SpeedLabel" type="Label" parent="Margin/VBox/Main/Info/VBox/Stats"]
 layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 0.9, 1, 1)
 theme_override_font_sizes/font_size = 22
 text = "SPEED"
 
@@ -162,12 +195,13 @@ layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
 theme_override_styles/background = SubResource("StatBack")
-theme_override_styles/fill = SubResource("StatFill")
+theme_override_styles/fill = SubResource("StatFillSpeed")
 max_value = 1.0
 show_percentage = false
 
 [node name="HealthLabel" type="Label" parent="Margin/VBox/Main/Info/VBox/Stats"]
 layout_mode = 2
+theme_override_colors/font_color = Color(0.6, 1, 0.65, 1)
 theme_override_font_sizes/font_size = 22
 text = "HEALTH"
 
@@ -178,7 +212,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
 theme_override_styles/background = SubResource("StatBack")
-theme_override_styles/fill = SubResource("StatFill")
+theme_override_styles/fill = SubResource("StatFillHealth")
 max_value = 1.0
 show_percentage = false
 
@@ -188,14 +222,19 @@ theme_override_colors/font_color = Color(1, 0.85, 0.3, 1)
 theme_override_font_sizes/font_size = 24
 text = "SPECIAL MOVES"
 
-[node name="SignatureLabel" type="Label" parent="Margin/VBox/Main/Info/VBox"]
+[node name="SignatureLabel" type="RichTextLabel" parent="Margin/VBox/Main/Info/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 22
+mouse_filter = 2
+theme_override_colors/default_color = Color(0.92, 0.92, 0.95, 1)
+theme_override_font_sizes/normal_font_size = 22
+bbcode_enabled = true
+scroll_active = false
+fit_content = true
 
 [node name="Hint" type="Label" parent="Margin/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.5, 0.5, 0.55, 1)
-theme_override_font_sizes/font_size = 22
+theme_override_colors/font_color = Color(0.62, 0.62, 0.68, 1)
+theme_override_font_sizes/font_size = 20
 text = "Arrows / stick to choose  ·  Enter / A to select  ·  Esc to go back"
 horizontal_alignment = 1

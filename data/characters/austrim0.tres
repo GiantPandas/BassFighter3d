@@ -1,44 +1,47 @@
 [gd_resource type="Resource" script_class="CharacterData" format=3]
 
 [ext_resource type="Script" path="res://scripts/character_data.gd" id="1_char"]
+[ext_resource type="Texture2D" path="res://assets/ui/portraits/austrim0.png" id="5_portrait"]
 [ext_resource type="PackedScene" path="res://assets/characters/guests/austrim0.scn" id="2_model"]
 [ext_resource type="Script" path="res://scripts/fighter/move_data.gd" id="3_moves"]
-[ext_resource type="Resource" path="res://data/moves/kenji/jab.tres" id="4_m0"]
-[ext_resource type="Resource" path="res://data/moves/kenji/straight.tres" id="5_m1"]
-[ext_resource type="Resource" path="res://data/moves/kenji/mid_kick.tres" id="6_m2"]
-[ext_resource type="Resource" path="res://data/moves/kenji/roundhouse.tres" id="7_m3"]
-[ext_resource type="Resource" path="res://data/moves/kenji/crouch_jab.tres" id="8_m4"]
-[ext_resource type="Resource" path="res://data/moves/kenji/low_kick.tres" id="9_m5"]
-[ext_resource type="Resource" path="res://data/moves/kenji/uppercut.tres" id="10_m6"]
-[ext_resource type="Resource" path="res://data/moves/kenji/sweep.tres" id="11_m7"]
-[ext_resource type="Resource" path="res://data/moves/kenji/jump_jab.tres" id="12_m8"]
-[ext_resource type="Resource" path="res://data/moves/kenji/jump_hammer.tres" id="13_m9"]
-[ext_resource type="Resource" path="res://data/moves/kenji/jump_kick.tres" id="14_m10"]
-[ext_resource type="Resource" path="res://data/moves/kenji/flying_kick.tres" id="15_m11"]
-[ext_resource type="Resource" path="res://data/moves/kenji/advancing_straight.tres" id="16_m12"]
-[ext_resource type="Resource" path="res://data/moves/kenji/snap_kick.tres" id="17_m13"]
-[ext_resource type="Resource" path="res://data/moves/kenji/ki_blast.tres" id="18_m14"]
-[ext_resource type="Resource" path="res://data/moves/kenji/rising_dragon.tres" id="19_m15"]
-[ext_resource type="Resource" path="res://data/moves/kenji/dragon_barrage.tres" id="20_m16"]
-[ext_resource type="Resource" path="res://data/moves/kenji/dragon_finish.tres" id="21_m17"]
+[ext_resource type="Resource" path="res://data/moves/aelia/jab.tres" id="4_m0"]
+[ext_resource type="Resource" path="res://data/moves/aelia/straight.tres" id="4_m1"]
+[ext_resource type="Resource" path="res://data/moves/aelia/mid_kick.tres" id="4_m2"]
+[ext_resource type="Resource" path="res://data/moves/aelia/roundhouse.tres" id="4_m3"]
+[ext_resource type="Resource" path="res://data/moves/aelia/crouch_jab.tres" id="4_m4"]
+[ext_resource type="Resource" path="res://data/moves/aelia/low_kick.tres" id="4_m5"]
+[ext_resource type="Resource" path="res://data/moves/aelia/uppercut.tres" id="4_m6"]
+[ext_resource type="Resource" path="res://data/moves/aelia/sweep.tres" id="4_m7"]
+[ext_resource type="Resource" path="res://data/moves/aelia/jump_jab.tres" id="4_m8"]
+[ext_resource type="Resource" path="res://data/moves/aelia/jump_hammer.tres" id="4_m9"]
+[ext_resource type="Resource" path="res://data/moves/aelia/jump_kick.tres" id="4_m10"]
+[ext_resource type="Resource" path="res://data/moves/aelia/flying_kick.tres" id="4_m11"]
+[ext_resource type="Resource" path="res://data/moves/aelia/gauntlet_drive.tres" id="4_m12"]
+[ext_resource type="Resource" path="res://data/moves/aelia/spur_rake.tres" id="4_m13"]
+[ext_resource type="Resource" path="res://data/moves/aelia/shield_rush.tres" id="4_m14"]
+[ext_resource type="Resource" path="res://data/moves/aelia/rising_gauntlet.tres" id="4_m15"]
+[ext_resource type="Resource" path="res://data/moves/aelia/hammerfall.tres" id="4_m16"]
+[ext_resource type="Resource" path="res://data/moves/aelia/emerald_oath.tres" id="4_m17"]
+[ext_resource type="Resource" path="res://data/moves/aelia/oath_finish.tres" id="4_m18"]
 
 [resource]
 script = ExtResource("1_char")
 id = &"austrim0"
 display_name = "Austrim0"
 archetype = "Guest"
-description = "The ActionForge bring-along — a full tactical rig, scaled up to fight size. Fights with Kenji's all-rounder game while their own moveset is sorted."
+description = "The ActionForge bring-along — a full tactical rig, scaled up to fight size. Fights with Aelia's knight game while their own moveset is sorted."
 select_order = 13
 model_scene = ExtResource("2_model")
 model_scale = 2.0
+portrait = ExtResource("5_portrait")
 placeholder_color = Color(0.55, 0.6, 0.65, 1)
 victory_animations = Array[StringName]([&"fight/victory_bow", &"fight/victory_fist_pump"])
 intro_animation = &"fight/intro_salute"
 intro_expression = &"guard"
 intro_lines = PackedStringArray("Tactical assessment: you lose.", "Units reporting. Engaging.", "Austrim0 online. Threat detected.")
 win_quotes = PackedStringArray("Target neutralized.", "Recalculating. Winning.", "Mission complete.")
-power_rating = 0.6
-speed_rating = 0.5
+power_rating = 0.8
+speed_rating = 0.35
 realistic_shading = true
 combo_trials = Array[Dictionary]([{
 &"corner": false,
@@ -47,28 +50,23 @@ combo_trials = Array[Dictionary]([{
 &"tip": "Jabs chain into each other and into the straight."
 }, {
 &"corner": false,
-&"name": "Snap Kick Rush",
-&"steps": PackedStringArray("6LK", "6HP"),
-&"tip": "Hold forward: the snap kick chains into the advancing straight."
+&"name": "Spur and Shield",
+&"steps": PackedStringArray("6LK", "236P"),
+&"tip": "Hold forward: cancel the spur rake into Shield Rush."
 }, {
 &"corner": false,
-&"name": "Fireball Confirm",
-&"steps": PackedStringArray("LP", "HP", "236P"),
-&"tip": "Cancel the straight into Ki Blast as it hits."
-}, {
-&"corner": false,
-&"name": "Rising Dragon",
+&"name": "Rising Gauntlet",
 &"steps": PackedStringArray("2LP", "2LP", "623P"),
-&"tip": "Low jabs, then cancel into the dragon punch."
+&"tip": "Low jabs, then cancel into Rising Gauntlet."
 }, {
 &"corner": true,
-&"name": "Corner Splat",
-&"steps": PackedStringArray("HK", "WALL", "6LK", "6HP"),
-&"tip": "A roundhouse near the edge splats them: walk in and follow up."
+&"name": "Gauntlet to the Wall",
+&"steps": PackedStringArray("6HP", "WALL", "LP", "HP"),
+&"tip": "Gauntlet Drive near the edge splats them: walk in and follow up."
 }, {
 &"corner": false,
-&"name": "Dragon Barrage",
+&"name": "Emerald Oath",
 &"steps": PackedStringArray("LP", "HP", "236236P"),
 &"tip": "With a full meter, cancel the straight into the super."
 }])
-moves = Array[ExtResource("3_moves")]([ExtResource("4_m0"), ExtResource("5_m1"), ExtResource("6_m2"), ExtResource("7_m3"), ExtResource("8_m4"), ExtResource("9_m5"), ExtResource("10_m6"), ExtResource("11_m7"), ExtResource("12_m8"), ExtResource("13_m9"), ExtResource("14_m10"), ExtResource("15_m11"), ExtResource("16_m12"), ExtResource("17_m13"), ExtResource("18_m14"), ExtResource("19_m15"), ExtResource("20_m16"), ExtResource("21_m17")])
+moves = Array[ExtResource("3_moves")]([ExtResource("4_m0"), ExtResource("4_m1"), ExtResource("4_m2"), ExtResource("4_m3"), ExtResource("4_m4"), ExtResource("4_m5"), ExtResource("4_m6"), ExtResource("4_m7"), ExtResource("4_m8"), ExtResource("4_m9"), ExtResource("4_m10"), ExtResource("4_m11"), ExtResource("4_m12"), ExtResource("4_m13"), ExtResource("4_m14"), ExtResource("4_m15"), ExtResource("4_m16"), ExtResource("4_m17"), ExtResource("4_m18")])

@@ -1,73 +1,70 @@
 [gd_resource type="Resource" script_class="CharacterData" format=3]
 
 [ext_resource type="Script" path="res://scripts/character_data.gd" id="1_char"]
+[ext_resource type="Texture2D" path="res://assets/ui/portraits/beefytommy.png" id="5_portrait"]
 [ext_resource type="PackedScene" path="res://assets/characters/guests/beefytommy.scn" id="2_model"]
 [ext_resource type="Script" path="res://scripts/fighter/move_data.gd" id="3_moves"]
-[ext_resource type="Resource" path="res://data/moves/kenji/jab.tres" id="4_m0"]
-[ext_resource type="Resource" path="res://data/moves/kenji/straight.tres" id="5_m1"]
-[ext_resource type="Resource" path="res://data/moves/kenji/mid_kick.tres" id="6_m2"]
-[ext_resource type="Resource" path="res://data/moves/kenji/roundhouse.tres" id="7_m3"]
-[ext_resource type="Resource" path="res://data/moves/kenji/crouch_jab.tres" id="8_m4"]
-[ext_resource type="Resource" path="res://data/moves/kenji/low_kick.tres" id="9_m5"]
-[ext_resource type="Resource" path="res://data/moves/kenji/uppercut.tres" id="10_m6"]
-[ext_resource type="Resource" path="res://data/moves/kenji/sweep.tres" id="11_m7"]
-[ext_resource type="Resource" path="res://data/moves/kenji/jump_jab.tres" id="12_m8"]
-[ext_resource type="Resource" path="res://data/moves/kenji/jump_hammer.tres" id="13_m9"]
-[ext_resource type="Resource" path="res://data/moves/kenji/jump_kick.tres" id="14_m10"]
-[ext_resource type="Resource" path="res://data/moves/kenji/flying_kick.tres" id="15_m11"]
-[ext_resource type="Resource" path="res://data/moves/kenji/advancing_straight.tres" id="16_m12"]
-[ext_resource type="Resource" path="res://data/moves/kenji/snap_kick.tres" id="17_m13"]
-[ext_resource type="Resource" path="res://data/moves/kenji/ki_blast.tres" id="18_m14"]
-[ext_resource type="Resource" path="res://data/moves/kenji/rising_dragon.tres" id="19_m15"]
-[ext_resource type="Resource" path="res://data/moves/kenji/dragon_barrage.tres" id="20_m16"]
-[ext_resource type="Resource" path="res://data/moves/kenji/dragon_finish.tres" id="21_m17"]
+[ext_resource type="Resource" path="res://data/moves/brutus/jab.tres" id="4_m0"]
+[ext_resource type="Resource" path="res://data/moves/brutus/straight.tres" id="4_m1"]
+[ext_resource type="Resource" path="res://data/moves/brutus/mid_kick.tres" id="4_m2"]
+[ext_resource type="Resource" path="res://data/moves/brutus/roundhouse.tres" id="4_m3"]
+[ext_resource type="Resource" path="res://data/moves/brutus/crouch_jab.tres" id="4_m4"]
+[ext_resource type="Resource" path="res://data/moves/brutus/low_kick.tres" id="4_m5"]
+[ext_resource type="Resource" path="res://data/moves/brutus/uppercut.tres" id="4_m6"]
+[ext_resource type="Resource" path="res://data/moves/brutus/sweep.tres" id="4_m7"]
+[ext_resource type="Resource" path="res://data/moves/brutus/jump_jab.tres" id="4_m8"]
+[ext_resource type="Resource" path="res://data/moves/brutus/jump_hammer.tres" id="4_m9"]
+[ext_resource type="Resource" path="res://data/moves/brutus/jump_kick.tres" id="4_m10"]
+[ext_resource type="Resource" path="res://data/moves/brutus/flying_kick.tres" id="4_m11"]
+[ext_resource type="Resource" path="res://data/moves/brutus/overhead_smash.tres" id="4_m12"]
+[ext_resource type="Resource" path="res://data/moves/brutus/heavy_boot.tres" id="4_m13"]
+[ext_resource type="Resource" path="res://data/moves/brutus/bull_charge.tres" id="4_m14"]
+[ext_resource type="Resource" path="res://data/moves/brutus/earthquake.tres" id="4_m15"]
+[ext_resource type="Resource" path="res://data/moves/brutus/titan_rush.tres" id="4_m16"]
+[ext_resource type="Resource" path="res://data/moves/brutus/titan_finish.tres" id="4_m17"]
 
 [resource]
 script = ExtResource("1_char")
 id = &"beefytommy"
 display_name = "BeefyTommie"
 archetype = "Guest"
-description = "Wide load, same bones — hits read harder on a bigger silhouette. Fights with Kenji's all-rounder game while their own moveset is sorted."
+description = "Wide load, same bones — hits read harder on a bigger silhouette. Fights with Brutus's power game while their own moveset is sorted."
 select_order = 10
 model_scene = ExtResource("2_model")
+portrait = ExtResource("5_portrait")
 placeholder_color = Color(0.9, 0.55, 0.2, 1)
 victory_animations = Array[StringName]([&"fight/victory_bow", &"fight/victory_fist_pump"])
 intro_animation = &"fight/intro_salute"
 intro_expression = &"guard"
 intro_lines = PackedStringArray("Tommie's here. Carry the belt home.", "Big guys don't fall often. I'm not 'often'.", "Enough talk. Warm me up.")
 win_quotes = PackedStringArray("Too heavy for you.", "That's the sound of winning.", "Gym's closed. I'm the equipment now.")
-power_rating = 0.65
-speed_rating = 0.45
+power_rating = 0.95
+speed_rating = 0.25
 realistic_shading = true
 combo_trials = Array[Dictionary]([{
 &"corner": false,
-&"name": "Jab String",
-&"steps": PackedStringArray("LP", "LP", "HP"),
-&"tip": "Jabs chain into each other and into the straight."
+&"name": "Heavy Hands",
+&"steps": PackedStringArray("LP", "HP"),
+&"tip": "Even Brutus's jab chains into his straight."
 }, {
 &"corner": false,
-&"name": "Snap Kick Rush",
-&"steps": PackedStringArray("6LK", "6HP"),
-&"tip": "Hold forward: the snap kick chains into the advancing straight."
-}, {
-&"corner": false,
-&"name": "Fireball Confirm",
+&"name": "Bull Run",
 &"steps": PackedStringArray("LP", "HP", "236P"),
-&"tip": "Cancel the straight into Ki Blast as it hits."
+&"tip": "Cancel the straight into Bull Charge."
 }, {
 &"corner": false,
-&"name": "Rising Dragon",
-&"steps": PackedStringArray("2LP", "2LP", "623P"),
-&"tip": "Low jabs, then cancel into the dragon punch."
+&"name": "Low Grind",
+&"steps": PackedStringArray("2LP", "2LP", "2LK"),
+&"tip": "Low jabs chain into each other and into the low kick."
 }, {
 &"corner": true,
-&"name": "Corner Splat",
-&"steps": PackedStringArray("HK", "WALL", "6LK", "6HP"),
-&"tip": "A roundhouse near the edge splats them: walk in and follow up."
+&"name": "Corner Boot",
+&"steps": PackedStringArray("6HK", "WALL", "LP", "HP"),
+&"tip": "The heavy boot near the edge splats them: walk in and follow up."
 }, {
 &"corner": false,
-&"name": "Dragon Barrage",
+&"name": "Titan Rush",
 &"steps": PackedStringArray("LP", "HP", "236236P"),
 &"tip": "With a full meter, cancel the straight into the super."
 }])
-moves = Array[ExtResource("3_moves")]([ExtResource("4_m0"), ExtResource("5_m1"), ExtResource("6_m2"), ExtResource("7_m3"), ExtResource("8_m4"), ExtResource("9_m5"), ExtResource("10_m6"), ExtResource("11_m7"), ExtResource("12_m8"), ExtResource("13_m9"), ExtResource("14_m10"), ExtResource("15_m11"), ExtResource("16_m12"), ExtResource("17_m13"), ExtResource("18_m14"), ExtResource("19_m15"), ExtResource("20_m16"), ExtResource("21_m17")])
+moves = Array[ExtResource("3_moves")]([ExtResource("4_m0"), ExtResource("4_m1"), ExtResource("4_m2"), ExtResource("4_m3"), ExtResource("4_m4"), ExtResource("4_m5"), ExtResource("4_m6"), ExtResource("4_m7"), ExtResource("4_m8"), ExtResource("4_m9"), ExtResource("4_m10"), ExtResource("4_m11"), ExtResource("4_m12"), ExtResource("4_m13"), ExtResource("4_m14"), ExtResource("4_m15"), ExtResource("4_m16"), ExtResource("4_m17")])
