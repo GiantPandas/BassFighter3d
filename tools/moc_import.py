@@ -59,33 +59,40 @@ HAND_POSES = {
 
 
 def compute_geo_curl_axes(tgt_arm, finger_bones):
-    """Per-bone (axis_local, sign) that folds each finger bone's tail DOWN INTO
-    the palm (not sideways), from the rig's REST geometry. Pose at rest here.
+    """Per-bone (axis_local, sign) that curls each finger/thumb into a fist, from
+    the rig's REST geometry. Pose at rest here.
 
-    AXIS: for a bone with direction d = head->tail and the hand's palm normal n
-    (from the MCP knuckle line and wrist), the flexion axis is a = d x n. That
-    lies IN the palm plane, perpendicular to the finger, so rotating about it
-    swings the fingertip OUT of the palm plane toward the palm surface (a real
-    fist). The previous axis, d x perp(palm_centre - mid), came out PARALLEL to
-    n: rotating about it swept the fingers within the palm plane -- sideways
-    adduction, folding them into each other instead of down into the palm.
-    The axis is mapped into the bone's rest-local frame (R0^T @ a) so the curl
-    stays hand-attached when the pose moves (world @ R composition).
+    FINGERS -- flexion axis a = d x n_palm (finger direction x palm normal). It
+    lies IN the palm plane, perpendicular to the finger, so rotation swings the
+    fingertip OUT of the palm plane toward the palm surface: a real fist, folded
+    DOWN into the palm. (An earlier axis, d x perp(palm-centre - mid), came out
+    PARALLEL to n and swept the fingers sideways within the palm plane --
+    adduction, folding them into each other.)
 
-    SIGN: a +rotation about a moves the tail along +n, but whether +n is the
-    palm side depends on the rig, so it is decided per hand by a trial curl of
-    the middle-finger chain (same top-down composition the retarget uses): the
-    sign whose fingertip lands CLOSEST to the palm centre is flexion -- a
-    hyper-extension throws the tip far away. The sign applies to the whole hand
-    (fingers + thumb); the d x n cross product already handles the L/R mirror.
+    THUMB -- anatomically different: its fist motion sweeps it ACROSS the palm so
+    the tip lies over the front of the curled fingers, not out-of-plane flexion.
+    Curling the thumb about the finger flexion axis pushes it the wrong way (a
+    "thumbs-down"). So the thumb curls about a TARGET-DRIVEN axis a = d x (T - h)
+    toward the knuckle line T (midpoint of the MCP knuckles), folding it across
+    the palm over the fingers.
+
+    SIGN -- decided per hand by a trial curl (the same top-down composition the
+    retarget uses): the fingers use the middle-finger chain and the sign whose
+    tip lands CLOSEST to the palm centre is flexion; the thumb uses its own chain
+    and the sign whose tip lands CLOSEST to the knuckle line is the wrapped one.
+    A hyper-extension throws the tip far away. The cross products handle the L/R
+    mirror; axes are mapped into each bone's rest-local frame (R0^T @ a) so the
+    curl stays hand-attached when the pose moves.
     """
     pb = tgt_arm.pose.bones
     bones = tgt_arm.data.bones
     FINGERS = ("index", "middle", "ring", "pinky")
     SEGS = ("01", "02", "03", "04_leaf")
     TEST_ANG = {"01": 30.0, "02": 60.0, "03": 70.0, "04_leaf": 40.0}
-    axes = {}        # bn -> bone-local flexion axis
-    hand_info = {}   # side -> (tails, palm)
+    THUMB_TEST_ANG = {"01": 20.0, "02": 34.0, "03": 28.0, "04_leaf": 10.0}
+    axes = {}           # bn -> bone-local curl axis
+    is_thumb = {}       # bn -> True for thumb bones
+    hand_info = {}      # side -> {tails, palm, knuckle, finger_chain, thumb_chain}
     for side in ("_l", "_r"):
         heads, tails = {}, {}
         for bn in finger_bones:
@@ -100,8 +107,8 @@ def compute_geo_curl_axes(tgt_arm, finger_bones):
         if len(mcps) < 2 or hand_bn not in pb:
             continue
         wrist = pb[hand_bn].head.copy()
-        palm = sum(mcps, Vector()) / len(mcps)
-        palm += 0.3 * (wrist - palm)
+        knuckle = sum(mcps, Vector()) / len(mcps)
+        palm = knuckle + 0.3 * (wrist - knuckle)
         mi = heads.get(f"index_01{side}")
         mm = heads.get(f"middle_01{side}")
         mp = heads.get(f"pinky_01{side}")
@@ -111,9 +118,14 @@ def compute_geo_curl_axes(tgt_arm, finger_bones):
         if n_palm.length < 1e-8:
             continue
         n_palm = n_palm.normalized()
-        hand_info[side] = (tails, palm)
+        hand_info[side] = {
+            "tails": tails, "palm": palm, "knuckle": knuckle,
+            "finger_chain": [bn for bn in (f"middle_{s}{side}" for s in SEGS) if bn in heads],
+            "thumb_chain": [bn for bn in (f"thumb_{s}{side}" for s in SEGS) if bn in heads],
+        }
         for bn in heads:
-            if not any(bn.startswith(f + "_") for f in FINGERS + ("thumb",)):
+            thumb = bn.startswith("thumb_")
+            if not thumb and not any(bn.startswith(f + "_") for f in FINGERS):
                 continue
             b = bones[bn]
             h, t = heads[bn], tails[bn]
@@ -122,11 +134,17 @@ def compute_geo_curl_axes(tgt_arm, finger_bones):
                 # zero-length leaf: inherit the parent segment's direction
                 d = (h - heads[b.parent.name]) if (b.parent and b.parent.name in heads) else Vector((0, 1, 0))
             d = d.normalized()
-            a_w = d.cross(n_palm)
-            if a_w.length < 1e-6:
-                # finger aimed (near) straight out of the palm plane: fall back
-                # to an axis perpendicular to d, toward the wrist
-                a_w = d.cross(wrist - h)
+            if thumb:
+                # fold ACROSS the palm toward the knuckle line (over the fingers)
+                a_w = d.cross(knuckle - h)
+                if a_w.length < 1e-6:
+                    a_w = d.cross(n_palm)
+            else:
+                # flexion: fold DOWN into the palm
+                a_w = d.cross(n_palm)
+                if a_w.length < 1e-6:
+                    # finger aimed (near) straight out of the palm plane
+                    a_w = d.cross(wrist - h)
             if a_w.length < 1e-6:
                 continue
             a_w = a_w.normalized()
@@ -135,20 +153,21 @@ def compute_geo_curl_axes(tgt_arm, finger_bones):
             if a_l.length < 1e-8:
                 continue
             axes[bn] = a_l.normalized()
-    # decide the curl sign per hand by trial curl of the middle-finger chain
-    sign_by_side = {}
-    for side, (tails, palm) in hand_info.items():
-        chain = [bn for bn in (f"middle_{s}{side}" for s in SEGS) if bn in axes]
+            if thumb:
+                is_thumb[bn] = True
+
+    def trial_sign(chain, tails, target, ang_table):
+        """Sign whose curled tip lands closest to `target` (flexion/wrap, not
+        hyper-extension). Returns 1.0 if the chain is too short to decide."""
         if len(chain) < 2:
-            sign_by_side[side] = 1.0
-            continue
+            return 1.0
         rest_world = {bn: bones[bn].matrix_local.copy() for bn in chain}
         best_sign, best_dist = 1.0, None
         for sign in (1.0, -1.0):
             M, parent = {}, None
             for bn in chain:
                 seg = "04_leaf" if "_leaf" in bn else bn.split("_")[1]
-                R = Matrix.Rotation(math.radians(TEST_ANG[seg]) * sign, 4, axes[bn])
+                R = Matrix.Rotation(math.radians(ang_table[seg]) * sign, 4, axes[bn])
                 if parent is None:
                     M[bn] = rest_world[bn] @ R
                 else:
@@ -156,14 +175,21 @@ def compute_geo_curl_axes(tgt_arm, finger_bones):
                 parent = bn
             leaf = chain[-1]
             tip = M[leaf] @ (rest_world[leaf].inverted() @ tails[leaf])
-            dist = (tip - palm).length
+            dist = (tip - target).length
             if best_dist is None or dist < best_dist:
                 best_dist, best_sign = dist, sign
-        sign_by_side[side] = best_sign
+        return best_sign
+
+    finger_sign, thumb_sign = {}, {}
+    for side, info in hand_info.items():
+        finger_sign[side] = trial_sign(info["finger_chain"], info["tails"], info["palm"], TEST_ANG)
+        thumb_sign[side] = trial_sign(info["thumb_chain"], info["tails"], info["knuckle"], THUMB_TEST_ANG)
+
     out = {}
     for bn, a_l in axes.items():
         side = "_l" if bn.endswith("_l") else "_r"
-        out[bn] = (a_l, sign_by_side.get(side, 1.0))
+        sign = thumb_sign.get(side, 1.0) if bn in is_thumb else finger_sign.get(side, 1.0)
+        out[bn] = (a_l, sign)
     return out
 
 

@@ -61,6 +61,25 @@ You're picking up two animation tasks Minty can't finish here. **Kimodo (the tex
 > - **Note on the old "anti-parallel X axes" claim:** on the base rig's rest
 >   frames the mirror is exact (axis |dot| = 1.00; only `thumb_01` differs). The
 >   left-hand failure was the *wrong axis* (adduction), not a rig asymmetry.
+>
+> **Thumb follow-up (same day) — the fist read as THUMBS-DOWN.** With the fingers
+> fixed, Raver flagged the thumb: it rode the *finger* flexion axis `d × n_palm`
+> and reused the middle-finger sign, so it swung **down past the wrist** instead
+> of wrapping. A fist's thumb moves in **opposition/adduction** — it sweeps across
+> the palm over the curled fingers, a different plane than "down into the palm."
+> - **Fix (`compute_geo_curl_axes`):** the thumb now curls about a **target-driven
+>   axis** `d × (T − h)` toward the **knuckle line** `T` = midpoint of the 4 MCP
+>   knuckles (computable in rest space, rig-independent), and its **sign is
+>   calibrated per hand by its own trial curl** (thumb chain → knuckle line),
+>   separate from the finger sign. Fingers keep `d × n_palm`.
+> - **Verified:** `tools/probe_thumb.py` searches axis+sign against the curled
+>   finger-mass target — thumb-tip distance **0.092 → 0.042**, and the tip lifts
+>   from *below* the finger mass (z 1.301 = literally thumbs-down) to *above* it
+>   (z 1.451). Mesh close-ups (punch + guard hand) both show a clenched fist with
+>   the thumb wrapped over the front of the curled fingers; skeleton tip-to-wrist
+>   is identical L/R (0.1299 / 0.1302). **Caveat:** `render_hand_closeup.gd`'s
+>   per-hand camera can misread a curled hand as open — confirm with a full-body
+>   mesh crop, not the close-up alone.
 
 **Symptom:** the procedural fist pose closes the RIGHT hand but the LEFT hand never forms a clenched fist on ANY character — it stays open/splayed, at best a "partial loose hook." Right hand is clean.
 
@@ -156,6 +175,6 @@ You're picking up two animation tasks Minty can't finish here. **Kimodo (the tex
 
 - Pipeline `make_anim.py` is built + **verified end-to-end** (gen→retarget→import→register→render). The Godot re-import bug (stale `.scn`, no `.res` → `No loader found … expected AnimationLibrary`) is fixed by purging the GLB's `.godot/imported/*` artifacts + touching the source before re-scan.
 - 5 punch candidates `kimodo_punchA..E` generated + registered + rendered. Verdict: **B (seed 7, impact 22) = cleanest**; A good but stiffer; C bent at impact; D straight lateral (not a hook); E = script-validation clip.
-- **Left-hand fist: FIXED (Task 1 — flexion curl axis `a = d × palm normal`, so fingers fold DOWN into the palm on both hands, not sideways; verified direction-aware: axis ⊥ palm normal + posed seg2 curl 91–108° + side-view hand render). True hooks/arcs: IMPLEMENTED (Task 2 — `--punch-type hook`, arc geometry unit-tested; final render verdict needs a Kimodo machine).**
+- **Left-hand fist: FIXED (Task 1 — flexion curl axis `a = d × palm normal`, so fingers fold DOWN into the palm on both hands, not sideways). Thumb: FIXED (same-day follow-up — target-driven axis toward the knuckle line + per-hand thumb-sign calibration, so the thumb WRAPS over the curled fingers instead of thumbs-down). Mesh-verified: both hands clenched fists, thumb across the front. True hooks/arcs: IMPLEMENTED (Task 2 — `--punch-type hook`, arc geometry unit-tested; final render verdict needs a Kimodo machine).**
 - **Windows port (2026-12-24):** `make_anim.py` resolves tools via `$GODOT_BIN`/`$BLENDER_BIN`/`$KIMODO_PY` env overrides, then `~/...` candidates, then PATH — Minty's Linux defaults unchanged; a missing tool only fails when its stage runs (`--skip-gen` works without the kimodo venv). `render_skeleton.gd` takes an optional 4th CLI arg (output dir). Verified end-to-end on Windows: Blender 5.2.2 + Godot 4.7.2 + ffmpeg 9.1.
 - **Blender 5.x glTF exporter pitfall (fixed):** the 5.x exporter CULLS face-less meshes — and with them the dummy skin's armature modifier, so the GLB exported `skins: 0` (Godot then gets plain-node tracks, no `Skeleton3D`). `moc_import.py` now puts one triangle in `DummySkin` to keep the skinned-mesh export path alive on 5.x (harmless on 4.x). If a retargeted clip ever renders as a static/rest pose, check the GLB has `skins: 1` first.
