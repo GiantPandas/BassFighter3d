@@ -9,12 +9,20 @@ uses). Fixing the feet stops the spin/hop; fixing the left hand stops flailing.
 The arm poses come from a small numerical-Jacobian (Levenberg-Marquardt) IK on
 the somaskel30 skeleton. Legs/spine stay at identity (neutral standing).
 
+STRAIGHT vs HOOK: with two keyframes (guard, impact) the diffusion prior rails
+a straight guard->impact line (punchD proved it). --punch-type hook inserts
+intermediate constraint keyframes along a lateral arc (quadratic Bezier that
+bulges to the striker's right, then curves back to the target line), so the
+hand is pinned to a hook path and the model can only follow the arc.
+
 Run:
   ~/kimodo-venv/bin/python tools/kimodo_punch_constraint.py \
-      tools/test_data/kimodo_punch_c.bvh --frames 60 --impact-frame 28
+      tools/test_data/kimodo_punch_c.bvh --frames 60 --impact-frame 28 \
+      --punch-type hook
 """
 import argparse
 import json
+import math
 import os
 import sys
 
@@ -27,10 +35,74 @@ LEFT_ARM = [10, 11, 12]    # LeftShoulder, LeftArm, LeftForeArm
 LEFT_HAND = 13             # LeftHand (end effector)
 ROOT_Y = 0.93              # standing hip height (feet ~ on ground)
 
+STRAIGHT_PROMPT = (
+    "A fighter throws a straight right punch, extending the right arm fully "
+    "forward toward the target, then returns to guard.")
+HOOK_PROMPT = (
+    "A fighter throws a right hook: the right fist swings in a wide horizontal "
+    "arc from guard, bulging out to the side, then curves back to land in "
+    "front at shoulder height, then returns to guard.")
+
 
 def parse_vec3(s):
     x, y, z = (float(v) for v in s.split(","))
     return (x, y, z)
+
+
+def hook_waypoints(guard, impact, bulge, n):
+    """n intermediate points on the hook arc guard -> impact (endpoints excluded).
+
+    Quadratic Bezier whose control point sits `bulge` metres beyond the chord
+    midpoint, perpendicular to the chord in the horizontal plane, on the
+    striker's RIGHT (negative-x) side: a right hook swings out to the right,
+    then curves back onto the target line. Pure python (no torch) so the arc
+    geometry is unit-testable without the kimodo stack.
+    """
+    gx, gy, gz = guard
+    ix, iy, iz = impact
+    # chord midpoint + horizontal chord direction
+    mx, my, mz = (gx + ix) / 2.0, (gy + iy) / 2.0, (gz + iz) / 2.0
+    dx, dz = ix - gx, iz - gz
+    L = math.hypot(dx, dz)
+    if L < 1e-6:
+        # degenerate (guard == impact): bulge straight to the right
+        rx, rz = -1.0, 0.0
+    else:
+        # two perpendiculars in the x-z plane; pick the right-pointing one
+        # (smaller x). (dx,dz) -> (-dz,dx) or (dz,-dx)
+        if -dz <= dz:
+            rx, rz = -dz / L, dx / L
+        else:
+            rx, rz = dz / L, -dx / L
+    # control point 2x beyond the chord midpoint: a quadratic Bezier's apex
+    # (t=0.5) sits at HALF the control-point offset, so the arc apex lands
+    # exactly `bulge` metres off the chord, as the flag documents.
+    px, pz = mx + 2.0 * bulge * rx, mz + 2.0 * bulge * rz   # (y = chord mid)
+    pts = []
+    for k in range(1, n + 1):
+        t = k / (n + 1.0)
+        u = 1.0 - t
+        x = u * u * gx + 2 * u * t * px + t * t * ix
+        y = u * u * gy + 2 * u * t * my + t * t * iy
+        z = u * u * gz + 2 * u * t * pz + t * t * iz
+        pts.append((x, y, z))
+    return pts
+
+
+def spread_frames(n_waypoints, impact_frame):
+    """Frame indices for [guard, *waypoints, impact]: evenly spread, strictly
+    increasing, endpoints pinned at 0 and impact_frame. impact_frame is bumped
+    if it is too small to hold all keyframes (strictly-increasing frames win)."""
+    impact_frame = max(impact_frame, n_waypoints + 2)
+    total = n_waypoints + 2
+    frames = [0]
+    for k in range(1, n_waypoints + 1):
+        f = int(round(impact_frame * k / total))
+        if f <= frames[-1]:
+            f = frames[-1] + 1
+        frames.append(f)
+    frames.append(impact_frame)
+    return frames
 
 
 def main():
@@ -47,9 +119,14 @@ def main():
     ap.add_argument("--right-impact", type=parse_vec3, default=(-0.05, 1.33, 0.70))
     ap.add_argument("--left-guard", type=parse_vec3, default=(0.18, 1.38, 0.18))
     ap.add_argument("--ik-iters", type=int, default=300)
-    ap.add_argument("--prompt", default=(
-        "A fighter throws a straight right punch, extending the right arm fully "
-        "forward toward the target, then returns to guard."))
+    ap.add_argument("--punch-type", default="straight", choices=["straight", "hook"],
+                    help="hook: rail the hand along a lateral arc instead of a straight line")
+    ap.add_argument("--hook-bulge", type=float, default=0.28,
+                    help="hook: lateral bulge of the arc apex beyond the guard->impact chord (metres)")
+    ap.add_argument("--hook-waypoints", type=int, default=3,
+                    help="hook: number of intermediate constraint keyframes on the arc")
+    ap.add_argument("--prompt", default=None,
+                    help="text prompt (default: per --punch-type)")
     ap.add_argument("--post-process", action="store_true",
                     help="apply post-processing (foot-skate cleanup + constraint enforcement)")
     ap.add_argument("--no-generate", action="store_true",
@@ -127,9 +204,21 @@ def main():
         print(f"  [{label}] err={best_err:.5f}  target={target}")
         return best_flat
 
-    print("IK right arm:")
+    prompt = args.prompt or (HOOK_PROMPT if args.punch_type == "hook" else STRAIGHT_PROMPT)
+
+    print(f"IK right arm ({args.punch_type}):")
     aa_rg = solve_ik(RIGHT_ARM, RIGHT_HAND, args.right_guard, "R-guard")
-    aa_ri = solve_ik(RIGHT_ARM, RIGHT_HAND, args.right_impact, "R-impact")
+    if args.punch_type == "hook":
+        wps = hook_waypoints(args.right_guard, args.right_impact,
+                             args.hook_bulge, args.hook_waypoints)
+        aa_mid = [solve_ik(RIGHT_ARM, RIGHT_HAND, wp, f"R-arc{k + 1}")
+                  for k, wp in enumerate(wps)]
+        aa_ri = solve_ik(RIGHT_ARM, RIGHT_HAND, args.right_impact, "R-impact")
+        right_poses = [aa_rg] + aa_mid + [aa_ri]
+    else:
+        wps = []
+        aa_ri = solve_ik(RIGHT_ARM, RIGHT_HAND, args.right_impact, "R-impact")
+        right_poses = [aa_rg, aa_ri]
     print("IK left arm:")
     aa_lg = solve_ik(LEFT_ARM, LEFT_HAND, args.left_guard, "L-guard")
 
@@ -139,25 +228,31 @@ def main():
         aa[LEFT_ARM] = aa_left.reshape(len(LEFT_ARM), 3)
         return aa                                                   # legs/spine identity
 
-    pose_guard = build_pose(aa_rg, aa_lg)
-    pose_impact = build_pose(aa_ri, aa_lg)
+    poses = [build_pose(r, aa_lg) for r in right_poses]
 
-    # sanity: FK both poses, report hand + foot positions (hands on target, feet grounded)
-    for name, pose in [("guard", pose_guard), ("impact", pose_impact)]:
+    # sanity: FK every keyframe pose, report hand + foot positions (hands on
+    # target, feet grounded) -- for a hook, every arc waypoint too
+    for k, pose in enumerate(poses):
         mats = axis_angle_to_matrix(pose)
         _, posed, _ = skel.fk(mats.unsqueeze(0), root_pos.unsqueeze(0))
         pos = posed[0]
         rh, lh = pos[RIGHT_HAND], pos[LEFT_HAND]
         lf, rf = pos[24], pos[28]
-        print(f"  pose[{name}]: Rhand=({rh[0]:+.2f},{rh[1]:+.2f},{rh[2]:+.2f}) "
+        label = ("guard" if k == 0 else
+                 "impact" if k == len(poses) - 1 else f"arc{k}")
+        print(f"  pose[{label}]: Rhand=({rh[0]:+.2f},{rh[1]:+.2f},{rh[2]:+.2f}) "
               f"Lhand=({lh[0]:+.2f},{lh[1]:+.2f},{lh[2]:+.2f}) "
               f"Lfoot_y={lf[1]:+.2f} Rfoot_y={rf[1]:+.2f}")
 
     impact_frame = min(args.impact_frame, args.frames - 1)
-    frame_indices = [0, impact_frame]
-    root_positions = [[0.0, ROOT_Y, 0.0], [0.0, ROOT_Y, 0.0]]
-    smooth_root_2d = [[0.0, 0.0], [0.0, 0.0]]
-    local_joints_rot = [pose_guard.tolist(), pose_impact.tolist()]
+    if args.punch_type == "hook":
+        frame_indices = spread_frames(len(wps), impact_frame)
+        print(f"hook arc: {len(wps)} waypoints, constraint frames {frame_indices}")
+    else:
+        frame_indices = [0, impact_frame]
+    root_positions = [[0.0, ROOT_Y, 0.0]] * len(frame_indices)
+    smooth_root_2d = [[0.0, 0.0]] * len(frame_indices)
+    local_joints_rot = [p.tolist() for p in poses]
 
     def mk(type_name):
         return {
@@ -186,7 +281,7 @@ def main():
     torch.cuda.manual_seed_all(args.seed)
     with torch.inference_mode():
         out = model(
-            prompts=[args.prompt],
+            prompts=[prompt],
             num_frames=args.frames,
             num_denoising_steps=args.steps,
             constraint_lst=constraint_lst,

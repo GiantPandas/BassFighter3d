@@ -19,7 +19,6 @@ var _mat: StandardMaterial3D
 
 
 func _initialize() -> void:
-	DirAccess.make_dir_recursive_absolute(OUT_DIR)
 	await process_frame
 	var settings: Node = root.get_node("Settings")
 	settings.graphics = settings.Graphics.HIGH
@@ -28,6 +27,12 @@ func _initialize() -> void:
 	var char_id := args[0] if args.size() > 0 else "kenji"
 	var clip := StringName(args[1]) if args.size() > 1 else &"kimodo/kimodo_punch"
 	var out_fps := int(args[2]) if args.size() > 2 else 30
+	# Optional 4th arg: output dir (defaults to the author's scratch; other machines
+	# pass their own so frames land somewhere writable).
+	var out_dir := args[3] if args.size() > 3 else OUT_DIR
+	if out_dir != "" and not out_dir.ends_with("/") and not out_dir.ends_with("\\"):
+		out_dir += "/"
+	DirAccess.make_dir_recursive_absolute(out_dir)
 	var roster: Array = root.get_node("GameState").roster
 	var character: CharacterData = null
 	for c: CharacterData in roster:
@@ -38,12 +43,12 @@ func _initialize() -> void:
 		print("no roster entry for ", char_id)
 		quit(1)
 		return
-	await _render(character, clip, out_fps)
+	await _render(character, clip, out_fps, out_dir)
 	print("skeleton render done")
 	quit()
 
 
-func _render(character: CharacterData, clip: StringName, out_fps: int) -> void:
+func _render(character: CharacterData, clip: StringName, out_fps: int, out_dir: String) -> void:
 	_mat = StandardMaterial3D.new()
 	_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_mat.vertex_color_use_as_albedo = true
@@ -122,10 +127,10 @@ func _render(character: CharacterData, clip: StringName, out_fps: int) -> void:
 		camera.position = focus + cam_offset
 		camera.look_at(focus + Vector3(0.0, 0.15, 0.0), Vector3.UP)
 		await process_frame
-		vp.get_texture().get_image().save_png(OUT_DIR + "frame_%03d.png" % i)
+		vp.get_texture().get_image().save_png(out_dir + "frame_%03d.png" % i)
 		if i % 15 == 0:
 			print("  frame ", i, "/", n, " t=", t)
-	print("captured ", n, " frames to ", OUT_DIR)
+	print("captured ", n, " frames to ", out_dir)
 
 
 ## Bone head in viewport/world space. get_bone_global_pose is skeleton-local, so apply

@@ -45,14 +45,46 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-GODOT = os.path.expanduser("~/godot/Godot_v4.7.2-stable_linux.x86_64")
-BLENDER = os.path.expanduser("~/blender/blender")
-KIMODO_PY = os.path.expanduser("~/kimodo-venv/bin/python")
+
+
+def _find_tool(env_key: str, *candidates: str):
+    """Tool path or None: $env_key, then the per-candidate list
+    (~/... expanded; bare names resolved via PATH). Keeps Minty's Linux
+    defaults working while letting other machines point env vars at their
+    own Godot/Blender/kimodo installs (or just have them on PATH).
+    Lazy: a missing tool only fails when its stage actually runs, so
+    --skip-gen works on machines without the kimodo venv."""
+    v = os.environ.get(env_key)
+    if v:
+        return v
+    for c in candidates:
+        c2 = os.path.expanduser(c)
+        if os.path.exists(c2):
+            return c2
+        found = shutil.which(c)
+        if found:
+            return found
+    return None
+
+
+def _require(tool, env_key: str, stage: str) -> str:
+    if not tool:
+        sys.exit(f"{stage}: tool not found (set ${env_key} to its path)")
+    return tool
+
+
+GODOT = _find_tool("GODOT_BIN", "~/godot/Godot_v4.7.2-stable_linux.x86_64", "godot")
+BLENDER = _find_tool("BLENDER_BIN", "~/blender/blender", "blender")
+KIMODO_PY = _find_tool("KIMODO_PY", "~/kimodo-venv/bin/python",
+                       "~/kimodo-venv/Scripts/python.exe")
 BONE_MAP = "tools/kimodo_bone_map.json"
 BVH_DIR = REPO / "tools" / "test_data"
 GLB_DIR = REPO / "assets" / "animations"
 FIGHTER_MODEL = REPO / "scripts" / "fighter" / "fighter_model.gd"
-SCRATCH = Path(os.path.expanduser("~/.hermes/profiles/minty-godotgamedev/cache/scratch"))
+_MINTY_SCRATCH = Path(os.path.expanduser("~/.hermes/profiles/minty-godotgamedev/cache/scratch"))
+SCRATCH = Path(os.environ.get("HERMES_SCRATCH") or
+               (_MINTY_SCRATCH if _MINTY_SCRATCH.exists() else
+                Path(os.environ.get("TMPDIR") or ".")))
 RENDER_DIR = SCRATCH / "kimodo_skeleton"          # render_skeleton.gd's hardcoded OUT_DIR
 RENDER_OUT = REPO / "skeleton_renders"            # durable home for the GIFs
 MARK_START = "# KIMODO_AUTO_REGISTER:BEGIN"
@@ -75,6 +107,7 @@ def run(cmd, cwd=REPO, check=True):
 # ---------------------------------------------------------------- stages
 def gen_bvh(args, bvh: Path) -> None:
     log(f"[1/5] generate BVH  (type={args.type})  -> {bvh.name}")
+    _require(KIMODO_PY, "KIMODO_PY", "gen_bvh")
     bvh.parent.mkdir(parents=True, exist_ok=True)
     if args.type == "punch":
         cmd = [KIMODO_PY, "tools/kimodo_punch_constraint.py", bvh,
@@ -102,6 +135,7 @@ def gen_bvh(args, bvh: Path) -> None:
 
 def retarget(args, bvh: Path, glb: Path, clip: str) -> None:
     log(f"[2/5] retarget -> {glb.name}  (clip '{clip}', hand_pose={args.hand_pose})")
+    _require(BLENDER, "BLENDER_BIN", "retarget")
     cmd = [BLENDER, "--background", "--python", "tools/moc_import.py", "--",
            bvh, glb, "--map", BONE_MAP, "--clip", clip]
     if args.hand_pose and args.hand_pose != "none":
@@ -117,6 +151,7 @@ def retarget(args, bvh: Path, glb: Path, clip: str) -> None:
 
 def godot_import(args, glb: Path) -> None:
     log("[3/5] Godot import  (scan -> flip animation_library -> purge -> re-scan)")
+    _require(GODOT, "GODOT_BIN", "godot_import")
     imp = glb.parent / (glb.name + ".import")
     run([GODOT, "--headless", "--path", ".", "--import"])   # scan #1: generate the .import
     if not imp.exists():
@@ -173,11 +208,12 @@ def register(args, name: str, glb: Path) -> None:
 
 def render(args, name: str, clip: str) -> None:
     log(f"[5/5] render skeleton GIF  (char={args.char}, {name}/{clip})")
+    _require(GODOT, "GODOT_BIN", "render")
     RENDER_DIR.mkdir(parents=True, exist_ok=True)
     for f in RENDER_DIR.glob("frame_*.png"):   # avoid stale-frame bleed between clips
         f.unlink()
     run([GODOT, "--path", ".", "-s", "res://tools/render_skeleton.gd", "--",
-         args.char, f"{name}/{clip}", "30"])
+         args.char, f"{name}/{clip}", "30", str(RENDER_DIR)])
     frames = sorted(RENDER_DIR.glob("frame_*.png"))
     if not frames:
         sys.exit("render produced no frames (is a display available?)")
@@ -209,7 +245,8 @@ def main() -> None:
     ap.add_argument("--right-guard", default=None, help="punch: right-hand guard x,y,z")
     ap.add_argument("--left-guard", default=None, help="punch: left-hand guard x,y,z")
     ap.add_argument("--hand-pose", default="fist", help="fist | relaxed | open | none")
-    ap.add_argument("--axis-l", default="z", help="left-hand curl axis (z = current best)")
+    ap.add_argument("--axis-l", default=None,
+                    help="left-hand curl axis override (default: geometric per-bone axes)")
     ap.add_argument("--sign-l", type=float, default=None, help="left-hand curl sign override")
     ap.add_argument("--clip", default=None, help="clip name inside the GLB (default: <name>)")
     ap.add_argument("--char", default="kenji", help="character used for the QC render")

@@ -29,31 +29,103 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # ---------------------------------------------------------------- hand poses
 # Procedural finger poses layered on retargeted motion. Kimodo (and the UAL packs)
 # leave the finger bones at a static open/rest pose, so the hand never closes. A
-# pose curls each finger segment about its bone-local flexion axis. Verified on the
-# base rig (rendered test): curling index/middle/ring/pinky about bone-local +X folds
-# the fingertips into the palm (a real fist); -X hyperextends them over the hand and
-# +/-Z splays them sideways. Angles are degrees per segment; sign_r/sign_l flip the
-# (mirrored) left hand. Applied per bone as an extra local rotation:
+# pose curls each finger segment about its bone-local flexion axis, composed as
 #   world_matrix @ Matrix.Rotation(radians(angle)*sign, 4, axis)
+# before keying. Angles are degrees per segment.
+#
+# CURL AXES are derived GEOMETRICALLY per bone from the rig's rest skeleton
+# (compute_geo_curl_axes): the fold axis that moves each bone's tail toward the
+# palm centre, expressed in the bone's rest-local frame. This replaces the old
+# hardcoded single axis per side, which could not work: the left finger bones'
+# local X axes are near-anti-parallel to the right's (rig is an exact x-mirror),
+# so no single axis+sign folds both hands, and per-finger true flexion axes
+# differ (splay). The legacy table axis/sign remain as a CLI escape hatch
+# (--axis_l/--sign_l override the left hand only).
 HAND_POSES = {
     "open": {},  # explicit no-op: leave the retargeted (rest) hand as-is
     "fist": {
-        "axis": "x",
         "sign_r": 1.0,
         "sign_l": 1.0,
         "fingers": {"01": 12, "02": 86, "03": 90, "04_leaf": 54},
         "thumb": {"01": 20, "02": 34, "03": 28, "04_leaf": 10},
-        "thumb_axis": "x",
     },
     "relaxed": {
-        "axis": "x",
         "sign_r": 1.0,
         "sign_l": -1.0,
         "fingers": {"01": 6, "02": 30, "03": 32, "04_leaf": 18},
         "thumb": {"01": 8, "02": 14, "03": 12, "04_leaf": 5},
-        "thumb_axis": "x",
     },
 }
+
+
+def compute_geo_curl_axes(tgt_arm, finger_bones):
+    """Per-bone (axis_local, sign) that folds a finger bone's tail toward the
+    palm, from the rig's REST geometry. Pose bones must be at rest here.
+
+    For bone b: dir d = head->tail, target T = palm centre (mean of the four
+    MCP heads, shifted 30% toward the wrist). A +rotation about a = d x perp(T-mid)
+    moves the tail toward T (since (d x m) x d = m for m perp d). The axis is
+    mapped into the bone's rest-local frame: axis_local = R0^T @ a, so the curl
+    stays hand-attached when the pose moves (world @ R composition).
+    Degenerate (bone aimed straight at the palm): fall back to the palm-plane
+    normal with the sign chosen by the same tail-motion test.
+    """
+    pb = tgt_arm.pose.bones
+    out = {}
+    for side in ("_l", "_r"):
+        # rest positions
+        heads, tails = {}, {}
+        for bn in finger_bones:
+            if not bn.endswith(side) or bn not in pb:
+                continue
+            heads[bn] = pb[bn].head.copy()
+            tails[bn] = pb[bn].tail.copy()
+        if not heads:
+            continue
+        fingers = ("index", "middle", "ring", "pinky")
+        mcps = [heads[f"{f}_01{side}"] for f in fingers
+                if f"{f}_01{side}" in heads]
+        hand_bn = f"hand{side}"
+        if len(mcps) < 2 or hand_bn not in pb:
+            continue
+        wrist = pb[hand_bn].head.copy()
+        palm = sum(mcps, Vector()) / len(mcps)
+        palm += 0.3 * (wrist - palm)
+        mi = heads.get(f"index_01{side}")
+        mm = heads.get(f"middle_01{side}")
+        mp = heads.get(f"pinky_01{side}")
+        n_palm = None
+        if mi is not None and mm is not None and mp is not None:
+            n_palm = (mi - mp).cross(wrist - mm)
+            if n_palm.length > 1e-8:
+                n_palm = n_palm.normalized()
+        for bn in heads:
+            if not any(bn.startswith(f + "_") for f in fingers + ("thumb",)):
+                continue
+            b = tgt_arm.data.bones[bn]
+            h, t = heads[bn], tails[bn]
+            d = t - h
+            if d.length < 1e-6:
+                # zero-length leaf: inherit the parent segment's direction
+                d = (h - heads[b.parent.name]) if (b.parent and b.parent.name in heads) else Vector((0, 1, 0))
+            d = d.normalized()
+            mid = (h + t) * 0.5
+            v = palm - mid
+            v_perp = v - d * v.dot(d)
+            if v_perp.length < 1e-4 and n_palm is not None:
+                a_w = n_palm
+                sign = 1.0 if a_w.cross(d).dot(v) > 0 else -1.0
+            elif v_perp.length < 1e-4:
+                continue
+            else:
+                a_w = d.cross(v_perp).normalized()
+                sign = 1.0
+            R0 = b.matrix_local.to_3x3()
+            a_l = (R0.transposed() @ a_w)
+            if a_l.length < 1e-8:
+                continue
+            out[bn] = (a_l.normalized(), sign)
+    return out
 
 
 # ---------------------------------------------------------------- args
@@ -265,36 +337,48 @@ def main():
             print(f"ERROR: unknown --hand_pose '{hp_name}'. Available: {sorted(HAND_POSES)}")
             sys.exit(1)
         pose = HAND_POSES[hp_name]
-        # CLI overrides for left-hand tuning (--axis_l / --sign_l) without editing the table
-        if opts.get("axis_l") or opts.get("sign_l") is not None:
-            pose = dict(pose)
-            if opts.get("axis_l"):
-                pose["axis_l"] = opts["axis_l"]
-                pose["thumb_axis_l"] = opts["axis_l"]
-            if opts.get("sign_l") is not None:
-                pose["sign_l"] = opts["sign_l"]
-        axis = pose.get("axis", "x").upper()
-        # Left hand can need a different axis: its finger bones are mirrored, so the
-        # bone-local flex axis that folds the right hand into a palm does not always
-        # fold the left. axis_l/thumb_axis_l override per side (default = right's).
-        axis_l = pose.get("axis_l", axis).upper()
-        thumb_axis = pose.get("thumb_axis", pose.get("axis", "x")).upper()
-        thumb_axis_l = pose.get("thumb_axis_l", thumb_axis).upper()
-        sign_r = pose.get("sign_r", 1.0)
-        sign_l = pose.get("sign_l", -1.0)
-        for finger in ("index", "middle", "ring", "pinky"):
-            for side, sign, ax in (("_r", sign_r, axis), ("_l", sign_l, axis_l)):
-                for seg, ang in pose.get("fingers", {}).items():
-                    bn = f"{finger}_{seg}{side}"
-                    if bn in tgt_mapped:
-                        hand_curl_m[bn] = Matrix.Rotation(math.radians(ang) * sign, 4, ax)
-        for side, sign, ax in (("_r", sign_r, thumb_axis), ("_l", sign_l, thumb_axis_l)):
-            for seg, ang in pose.get("thumb", {}).items():
-                bn = f"thumb_{seg}{side}"
-                if bn in tgt_mapped:
-                    hand_curl_m[bn] = Matrix.Rotation(math.radians(ang) * sign, 4, ax)
-        if hand_curl_m:
-            print(f"hand pose '{hp_name}': curling {len(hand_curl_m)} finger bones")
+        if pose.get("fingers") or pose.get("thumb"):
+            # CLI overrides for left-hand tuning without editing the table.
+            # --axis_l switches the LEFT hand to the legacy single-axis mode
+            # (escape hatch); default is geometric per-bone axes on both hands.
+            legacy_l_axis = (opts.get("axis_l") or "").upper() or None
+            sign_r = pose.get("sign_r", 1.0)
+            sign_l = pose.get("sign_l", -1.0)
+            finger_bones = [f"{f}_{s}{side}"
+                            for f in ("index", "middle", "ring", "pinky", "thumb")
+                            for s in ("01", "02", "03", "04_leaf")
+                            for side in ("_l", "_r")]
+            geo = compute_geo_curl_axes(
+                tgt_arm, [b for b in finger_bones if b in tgt_mapped])
+            n_geo = 0
+            hand_curl_m = {}
+            chains = {"fingers": ("index", "middle", "ring", "pinky"), "thumb": ("thumb",)}
+            for group, chain_words in chains.items():
+                for seg, ang in pose.get(group, {}).items():
+                    for word in chain_words:
+                        for side, sign in (("_r", sign_r), ("_l", sign_l)):
+                            bn = f"{word}_{seg}{side}"
+                            if bn not in tgt_mapped:
+                                continue
+                            if side == "_l" and legacy_l_axis:
+                                hand_curl_m[bn] = Matrix.Rotation(
+                                    math.radians(ang) * sign, 4, legacy_l_axis)
+                            elif bn in geo:
+                                a_l, sgn = geo[bn]
+                                hand_curl_m[bn] = Matrix.Rotation(
+                                    math.radians(ang) * sgn, 4, a_l)
+                                n_geo += 1
+                            else:
+                                # no geometry (bone missing from palm refs):
+                                # legacy fallback, table axis or +X
+                                hand_curl_m[bn] = Matrix.Rotation(
+                                    math.radians(ang) * sign, 4,
+                                    (pose.get("axis", "x") if side == "_r"
+                                     else pose.get("axis_l", pose.get("axis", "x"))).upper())
+            if hand_curl_m:
+                print(f"hand pose '{hp_name}': curling {len(hand_curl_m)} finger bones "
+                      f"({n_geo} geometric axes"
+                      f"{', left=legacy ' + legacy_l_axis if legacy_l_axis else ''})")
 
     # scale: leg length (hips -> ankle) source vs target
     def leg_len(arm_rest_t, hips, foot_l, foot_r):
@@ -421,6 +505,12 @@ def main():
     for bn in bone_names:
         bm.verts.new(tgt_arm.data.bones[bn].matrix_local.to_translation())
     bm.verts.ensure_lookup_table()
+    # Blender 5.x's glTF exporter CULLS face-less meshes — and with them the
+    # armature modifier's SKIN (skins: 0 -> Godot gets plain-node tracks
+    # instead of "Armature/Skeleton3D:<bone>"). One triangle keeps the
+    # skinned-mesh export path alive on 5.x; harmless (and ignored) on 4.x.
+    if len(bm.verts) >= 3:
+        bm.faces.new((bm.verts[0], bm.verts[1], bm.verts[2]))
     bm.to_mesh(mesh)
     bm.free()
     dummy = bpy.data.objects.new("DummyMesh", mesh)

@@ -16,6 +16,46 @@ You're picking up two animation tasks Minty can't finish here. **Kimodo (the tex
 
 ## Task 1 — LEFT-HAND FIST BUG  *(fully testable without Kimodo)*
 
+> **RESOLVED 2026-12-24** (Windows/godotgamedev session). Root cause + fix:
+>
+> - **Root cause:** the curl axis was a hardcoded single axis per side. The left
+>   finger bones' rest frames are NOT the right's mirror in the way the table
+>   assumed (`make_anim.py` was forcing `--axis-l z`, which only partially folds
+>   the left hand — that was the "partial loose hook"). The original table
+>   (`axis x`, `sign_l +1`) actually closes the left hand fine on the base rig;
+>   the pipeline override was fighting it.
+> - **Fix (`tools/moc_import.py`):** curl axes are now derived **geometrically
+>   per bone** from the rig's rest skeleton (`compute_geo_curl_axes`): each
+>   finger bone folds about the axis that moves its tail toward the palm centre
+>   (`d × perp(target−mid)`), mapped into the bone's rest-local frame so the
+>   curl stays hand-attached when posed. Rig-independent — adapts to any target
+>   character, not just the base rig. `--axis_l`/`--sign_l` remain as a legacy
+>   single-axis escape hatch for the left hand; `make_anim.py --axis-l` now
+>   defaults to geometric (no override).
+> - **Verified (Godot-side numbers, kenji, impact frame, tip→palm distance):**
+>
+>   | build | left (index/mid/ring/pinky/thumb) | right | verdict |
+>   |---|---|---|---|
+>   | old (`axis z`) | 0.073/0.049/0.018/0.009/**0.145** | 0.048/0.023/0.020/0.047/0.068 | left partial, thumb open |
+>   | geometric (fix) | 0.014/0.025/0.017/0.010/0.039 | 0.013/0.021/0.017/0.016/0.039 | **both clean fists, mirror** |
+>   | open-hand control | 0.094/0.100/0.088/0.078/0.112 | 0.096/0.101/0.090/0.073/0.113 | open reads large ✓ |
+>
+>   Vision on marker-annotated close-ups (`tools/probe_hands_verify.gd`): left
+>   hand = clenched fist, markers on the hand. Negative control (open-hand clip)
+>   reads large, so the metric discriminates. `kimodo_punchB` GLB regenerated
+>   with the fix.
+> - **Note on the old "anti-parallel X axes" claim:** on the base rig's rest
+>   frames the mirror is exact (pos err 0.00 cm, axis |dot| = 1.00; only
+>   `thumb_01` differs). The left-hand failure was the *posed-context + wrong
+>   axis override* combination, not a rig asymmetry. Geometric axes sidestep
+>   the whole question.
+> - New probes: `tools/probe_fist_geometry.py` (rest-pose axis search, tip→palm
+>   metric with known-fist control), `tools/probe_posed_curl.py` (curl variants
+>   on a retargeted pose), `tools/probe_hands_verify.gd` (**Godot-side**: plays
+>   a registered clip, prints tip→palm + seg2 curl, renders per-hand close-ups
+>   with fingertip markers + drift re-measure). Use the last one for any future
+>   hand verification — full-body GIF frames are too small to judge fingers.
+
 **Symptom:** the procedural fist pose closes the RIGHT hand but the LEFT hand never forms a clenched fist on ANY character — it stays open/splayed, at best a "partial loose hook." Right hand is clean.
 
 **Where:** `tools/moc_import.py` — the procedural hand-pose system (`HAND_POSES` dict + `--hand_pose fist`). It curls each finger segment about a bone-local flexion axis, composed as `world_matrix @ Matrix.Rotation(radians(angle)*sign, 4, axis)` before keying. Per-side controls: `--sign_l`, `--axis_l`, `--thumb_axis_l` (default = right's axis).
@@ -37,6 +77,35 @@ You're picking up two animation tasks Minty can't finish here. **Kimodo (the tex
 **Verify with rendered frames + vision, not math** (Raver's standing correction): retarget an existing BVH (`--skip-gen`), render the skeleton GIF, and LOOK at the left hand.
 
 ## Task 2 — TRUE HOOKS / ARCS  *(needs a no-Kimodo test path)*
+
+> **IMPLEMENTED 2026-12-24** (Windows/godotgamedev session) — pending a Kimodo
+> machine for the final render verdict.
+>
+> - `tools/kimodo_punch_constraint.py` gains `--punch-type hook` (default
+>   `straight` = old behavior). Hook mode inserts **intermediate constraint
+>   keyframes along a lateral arc**: `hook_waypoints()` builds a quadratic
+>   Bézier from guard→impact whose control point sits `2×--hook-bulge`
+>   (default 0.28 m) beyond the chord midpoint, perpendicular to the chord in
+>   the horizontal plane on the striker's right side — the fist swings out,
+>   then curves back onto the target line. The arm is LM-IK'd at each waypoint
+>   and the constraint frames are spread across the swing
+>   (`spread_frames`, default `[0, 4, 9, 13, 22]` for impact 22), so the
+>   diffusion model is pinned to the arc instead of railing the chord. Prompt
+>   default switches to a hook description; `--prompt` still overrides.
+> - Tuning: `--hook-bulge` (arc width), `--hook-waypoints` (more keyframes =
+>   tighter tracking). Left hand/feet constraints unchanged.
+> - **Tested here without Kimodo:** `tools/test_punch_arc.py` (pure-python, no
+>   torch) — waypoint count/monotonicity, apex bulge = `--hook-bulge` right of
+>   chord, `bulge=0` collapses to the straight chord, degenerate endpoints,
+>   frame spreading (strictly increasing, endpoints pinned, tiny-impact bump).
+>   All pass. Arc path visualized top-down (straight rail vs hook arc) —
+>   reads as an out-and-around swing.
+> - **Still to do on a Kimodo machine:** run
+>   `kimodo_punch_constraint.py <out>.bvh --punch-type hook --impact-frame 22`,
+>   then `make_anim.py --skip-gen` + side-3/4 render + vision-check the hand
+>   path is curved (the tool prints per-waypoint IK errors + the hand
+>   trajectory table — check `reach_xz` dips then recovers, and the lateral
+>   x sweeps out-and-back).
 
 **Problem:** `tools/kimodo_punch_constraint.py` drives the striking hand along a **straight guard→impact line** (LM-IK on limb presets), so every "punch" is a straight thrust. A **hook** (or uppercut arc / swing) needs a **curved end-effector path** — the hand should sweep an arc with a bent elbow, not rail straight. Proof: the `kimodo_punchD` hook attempt (lateral right-impact `0.40,1.32,0.50`) rendered as a straight lateral reach, not a hook.
 
@@ -81,4 +150,6 @@ You're picking up two animation tasks Minty can't finish here. **Kimodo (the tex
 
 - Pipeline `make_anim.py` is built + **verified end-to-end** (gen→retarget→import→register→render). The Godot re-import bug (stale `.scn`, no `.res` → `No loader found … expected AnimationLibrary`) is fixed by purging the GLB's `.godot/imported/*` artifacts + touching the source before re-scan.
 - 5 punch candidates `kimodo_punchA..E` generated + registered + rendered. Verdict: **B (seed 7, impact 22) = cleanest**; A good but stiffer; C bent at impact; D straight lateral (not a hook); E = script-validation clip.
-- **Left-hand fist: OPEN (Task 1). True hooks/arcs: OPEN (Task 2).**
+- **Left-hand fist: FIXED (Task 1 — geometric curl axes, verified with Godot-side numbers + marker close-ups + open-hand negative control). True hooks/arcs: IMPLEMENTED (Task 2 — `--punch-type hook`, arc geometry unit-tested; final render verdict needs a Kimodo machine).**
+- **Windows port (2026-12-24):** `make_anim.py` resolves tools via `$GODOT_BIN`/`$BLENDER_BIN`/`$KIMODO_PY` env overrides, then `~/...` candidates, then PATH — Minty's Linux defaults unchanged; a missing tool only fails when its stage runs (`--skip-gen` works without the kimodo venv). `render_skeleton.gd` takes an optional 4th CLI arg (output dir). Verified end-to-end on Windows: Blender 5.2.2 + Godot 4.7.2 + ffmpeg 9.1.
+- **Blender 5.x glTF exporter pitfall (fixed):** the 5.x exporter CULLS face-less meshes — and with them the dummy skin's armature modifier, so the GLB exported `skins: 0` (Godot then gets plain-node tracks, no `Skeleton3D`). `moc_import.py` now puts one triangle in `DummySkin` to keep the skinned-mesh export path alive on 5.x (harmless on 4.x). If a retargeted clip ever renders as a static/rest pose, check the GLB has `skins: 1` first.

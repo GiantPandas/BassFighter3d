@@ -1,6 +1,6 @@
 {
- "input": "tools/test_data/kimodo_punchB.bvh",
- "output": "assets/animations/kimodo_punchB.glb",
+ "input": "C:\\Users\\Raver\\Documents\\OpenCodeProjects\\BassFighter3d\\tools\\test_data\\kimodo_punchB.bvh",
+ "output": "C:\\Users\\Raver\\Documents\\OpenCodeProjects\\BassFighter3d\\assets\\animations\\kimodo_punchB.glb",
  "frames": 60,
  "fps": 30.0,
  "duration_s": 1.967,
