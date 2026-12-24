@@ -16,45 +16,51 @@ You're picking up two animation tasks Minty can't finish here. **Kimodo (the tex
 
 ## Task 1 — LEFT-HAND FIST BUG  *(fully testable without Kimodo)*
 
-> **RESOLVED 2026-12-24** (Windows/godotgamedev session). Root cause + fix:
+> **RESOLVED 2026-12-24** (Windows/godotgamedev session) — both hands now fold
+> the fingers **down into the palm** (a true fist). This corrects the earlier
+> "geometric axis" resolution, which used the wrong axis.
 >
-> - **Root cause:** the curl axis was a hardcoded single axis per side. The left
->   finger bones' rest frames are NOT the right's mirror in the way the table
->   assumed (`make_anim.py` was forcing `--axis-l z`, which only partially folds
->   the left hand — that was the "partial loose hook"). The original table
->   (`axis x`, `sign_l +1`) actually closes the left hand fine on the base rig;
->   the pipeline override was fighting it.
-> - **Fix (`tools/moc_import.py`):** curl axes are now derived **geometrically
->   per bone** from the rig's rest skeleton (`compute_geo_curl_axes`): each
->   finger bone folds about the axis that moves its tail toward the palm centre
->   (`d × perp(target−mid)`), mapped into the bone's rest-local frame so the
->   curl stays hand-attached when posed. Rig-independent — adapts to any target
->   character, not just the base rig. `--axis_l`/`--sign_l` remain as a legacy
->   single-axis escape hatch for the left hand; `make_anim.py --axis-l` now
->   defaults to geometric (no override).
-> - **Verified (Godot-side numbers, kenji, impact frame, tip→palm distance):**
->
->   | build | left (index/mid/ring/pinky/thumb) | right | verdict |
->   |---|---|---|---|
->   | old (`axis z`) | 0.073/0.049/0.018/0.009/**0.145** | 0.048/0.023/0.020/0.047/0.068 | left partial, thumb open |
->   | geometric (fix) | 0.014/0.025/0.017/0.010/0.039 | 0.013/0.021/0.017/0.016/0.039 | **both clean fists, mirror** |
->   | open-hand control | 0.094/0.100/0.088/0.078/0.112 | 0.096/0.101/0.090/0.073/0.113 | open reads large ✓ |
->
->   Vision on marker-annotated close-ups (`tools/probe_hands_verify.gd`): left
->   hand = clenched fist, markers on the hand. Negative control (open-hand clip)
->   reads large, so the metric discriminates. `kimodo_punchB` GLB regenerated
->   with the fix.
+> - **Root cause:** the first geometric fix curled about
+>   `d × perp(palm_centre − mid)` ("move the tail toward the palm"). But `d` and
+>   `perp(...)` both lie IN the palm plane, so that axis comes out **parallel to
+>   the palm normal** — rotating about it swept the fingers **within the palm
+>   plane**, folding them **sideWAYS into each other** (adduction), not down into
+>   the palm. Raver caught it on the rendered hand. The tip→palm metric **could
+>   not see this**: adducted tips also land near the palm centre, so the build
+>   passed the metric + the open-hand negative control while still a sideways claw.
+> - **Fix (`tools/moc_import.py` → `compute_geo_curl_axes`):** the curl axis is
+>   now the true **flexion axis** `a = d × n_palm` (finger direction × palm
+>   normal). It lies IN the palm plane, perpendicular to the finger, so rotation
+>   swings the fingertip **out of the palm plane toward the palm surface** — a
+>   real fist. `a` is mathematically ⊥ to `n_palm` (the old axis was ∥ to it).
+>   Mapped into the bone rest-local frame (`R0ᵀ @ a`) so the curl stays
+>   hand-attached when posed; the **sign** is auto-decided per hand by a trial
+>   curl of the middle-finger chain (tip landing closest to the palm = flexion;
+>   hyper-extension throws it far away). The `d × n` cross product already
+>   handles the L/R mirror. Rig-independent; `--axis_l`/`--sign_l` remain a
+>   legacy escape hatch, and `make_anim.py --axis-l` defaults to geometric.
+> - **Verified direction-aware (the metric that actually matters):**
+>   - `tools/probe_adduction.py` (Blender, rest rig): old axis is 0°/180° from
+>     the palm normal, curl displacement out-of-plane ≈ 0.001 vs in-plane ≈ 0.028
+>     → **adduction**. New axis is **90.0°** from the palm normal on all 8 finger
+>     bones, out-of-plane ≈ 0.024 dominates → **flexion**.
+>   - `tools/probe_sign_test.py`: sign +1 with `d × n` folds the tip into the
+>     palm on BOTH hands (tip→palm 0.053 R / 0.052 L) vs 0.100/0.101 for
+>     hyper-extension → +1 is correct, and the mirror is handled.
+>   - `tools/probe_hands_verify.gd` (Godot, posed clip, impact frame): seg2 curl
+>     **91–108°** with tips 0.017–0.048 from the palm → deep curl into the palm.
+>   - `tools/render_hand_closeup.gd` (Godot, `HAND_MESH=1` for the real mesh):
+>     zoomed per-hand render built from the hand's palm frame. The skeleton SIDE
+>     view shows the fingers hooking **down into the palm**; the mesh is skinned
+>     (40 finger joints) so the pose shows on the hand.
+> - **Lesson for future hand work:** tip→palm distance **cannot distinguish**
+>   flexion from adduction (both land near the palm). To verify a fist, check the
+>   curl axis is ⊥ the palm normal (flexion) / ∥ it (adduction), or render from
+>   the **side** where the curl plane is visible. Use `render_hand_closeup.gd`;
+>   full-body GIF frames are too small to judge fingers.
 > - **Note on the old "anti-parallel X axes" claim:** on the base rig's rest
->   frames the mirror is exact (pos err 0.00 cm, axis |dot| = 1.00; only
->   `thumb_01` differs). The left-hand failure was the *posed-context + wrong
->   axis override* combination, not a rig asymmetry. Geometric axes sidestep
->   the whole question.
-> - New probes: `tools/probe_fist_geometry.py` (rest-pose axis search, tip→palm
->   metric with known-fist control), `tools/probe_posed_curl.py` (curl variants
->   on a retargeted pose), `tools/probe_hands_verify.gd` (**Godot-side**: plays
->   a registered clip, prints tip→palm + seg2 curl, renders per-hand close-ups
->   with fingertip markers + drift re-measure). Use the last one for any future
->   hand verification — full-body GIF frames are too small to judge fingers.
+>   frames the mirror is exact (axis |dot| = 1.00; only `thumb_01` differs). The
+>   left-hand failure was the *wrong axis* (adduction), not a rig asymmetry.
 
 **Symptom:** the procedural fist pose closes the RIGHT hand but the LEFT hand never forms a clenched fist on ANY character — it stays open/splayed, at best a "partial loose hook." Right hand is clean.
 
@@ -150,6 +156,6 @@ You're picking up two animation tasks Minty can't finish here. **Kimodo (the tex
 
 - Pipeline `make_anim.py` is built + **verified end-to-end** (gen→retarget→import→register→render). The Godot re-import bug (stale `.scn`, no `.res` → `No loader found … expected AnimationLibrary`) is fixed by purging the GLB's `.godot/imported/*` artifacts + touching the source before re-scan.
 - 5 punch candidates `kimodo_punchA..E` generated + registered + rendered. Verdict: **B (seed 7, impact 22) = cleanest**; A good but stiffer; C bent at impact; D straight lateral (not a hook); E = script-validation clip.
-- **Left-hand fist: FIXED (Task 1 — geometric curl axes, verified with Godot-side numbers + marker close-ups + open-hand negative control). True hooks/arcs: IMPLEMENTED (Task 2 — `--punch-type hook`, arc geometry unit-tested; final render verdict needs a Kimodo machine).**
+- **Left-hand fist: FIXED (Task 1 — flexion curl axis `a = d × palm normal`, so fingers fold DOWN into the palm on both hands, not sideways; verified direction-aware: axis ⊥ palm normal + posed seg2 curl 91–108° + side-view hand render). True hooks/arcs: IMPLEMENTED (Task 2 — `--punch-type hook`, arc geometry unit-tested; final render verdict needs a Kimodo machine).**
 - **Windows port (2026-12-24):** `make_anim.py` resolves tools via `$GODOT_BIN`/`$BLENDER_BIN`/`$KIMODO_PY` env overrides, then `~/...` candidates, then PATH — Minty's Linux defaults unchanged; a missing tool only fails when its stage runs (`--skip-gen` works without the kimodo venv). `render_skeleton.gd` takes an optional 4th CLI arg (output dir). Verified end-to-end on Windows: Blender 5.2.2 + Godot 4.7.2 + ffmpeg 9.1.
 - **Blender 5.x glTF exporter pitfall (fixed):** the 5.x exporter CULLS face-less meshes — and with them the dummy skin's armature modifier, so the GLB exported `skins: 0` (Godot then gets plain-node tracks, no `Skeleton3D`). `moc_import.py` now puts one triangle in `DummySkin` to keep the skinned-mesh export path alive on 5.x (harmless on 4.x). If a retargeted clip ever renders as a static/rest pose, check the GLB has `skins: 1` first.

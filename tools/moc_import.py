@@ -34,12 +34,12 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # before keying. Angles are degrees per segment.
 #
 # CURL AXES are derived GEOMETRICALLY per bone from the rig's rest skeleton
-# (compute_geo_curl_axes): the fold axis that moves each bone's tail toward the
-# palm centre, expressed in the bone's rest-local frame. This replaces the old
-# hardcoded single axis per side, which could not work: the left finger bones'
-# local X axes are near-anti-parallel to the right's (rig is an exact x-mirror),
-# so no single axis+sign folds both hands, and per-finger true flexion axes
-# differ (splay). The legacy table axis/sign remain as a CLI escape hatch
+# (compute_geo_curl_axes): the flexion axis a = d x n_palm (finger direction x
+# palm normal), which lies IN the palm plane so the fingertip folds DOWN into
+# the palm -- a real fist. (An earlier attempt used d x perp(palm-centre - mid),
+# which came out parallel to the palm normal and folded the fingers SIDEWAYS
+# into each other -- adduction, not flexion.) The sign is auto-decided per hand
+# by a trial curl. The legacy table axis/sign remain as a CLI escape hatch
 # (--axis_l/--sign_l override the left hand only).
 HAND_POSES = {
     "open": {},  # explicit no-op: leave the retargeted (rest) hand as-is
@@ -59,21 +59,34 @@ HAND_POSES = {
 
 
 def compute_geo_curl_axes(tgt_arm, finger_bones):
-    """Per-bone (axis_local, sign) that folds a finger bone's tail toward the
-    palm, from the rig's REST geometry. Pose bones must be at rest here.
+    """Per-bone (axis_local, sign) that folds each finger bone's tail DOWN INTO
+    the palm (not sideways), from the rig's REST geometry. Pose at rest here.
 
-    For bone b: dir d = head->tail, target T = palm centre (mean of the four
-    MCP heads, shifted 30% toward the wrist). A +rotation about a = d x perp(T-mid)
-    moves the tail toward T (since (d x m) x d = m for m perp d). The axis is
-    mapped into the bone's rest-local frame: axis_local = R0^T @ a, so the curl
+    AXIS: for a bone with direction d = head->tail and the hand's palm normal n
+    (from the MCP knuckle line and wrist), the flexion axis is a = d x n. That
+    lies IN the palm plane, perpendicular to the finger, so rotating about it
+    swings the fingertip OUT of the palm plane toward the palm surface (a real
+    fist). The previous axis, d x perp(palm_centre - mid), came out PARALLEL to
+    n: rotating about it swept the fingers within the palm plane -- sideways
+    adduction, folding them into each other instead of down into the palm.
+    The axis is mapped into the bone's rest-local frame (R0^T @ a) so the curl
     stays hand-attached when the pose moves (world @ R composition).
-    Degenerate (bone aimed straight at the palm): fall back to the palm-plane
-    normal with the sign chosen by the same tail-motion test.
+
+    SIGN: a +rotation about a moves the tail along +n, but whether +n is the
+    palm side depends on the rig, so it is decided per hand by a trial curl of
+    the middle-finger chain (same top-down composition the retarget uses): the
+    sign whose fingertip lands CLOSEST to the palm centre is flexion -- a
+    hyper-extension throws the tip far away. The sign applies to the whole hand
+    (fingers + thumb); the d x n cross product already handles the L/R mirror.
     """
     pb = tgt_arm.pose.bones
-    out = {}
+    bones = tgt_arm.data.bones
+    FINGERS = ("index", "middle", "ring", "pinky")
+    SEGS = ("01", "02", "03", "04_leaf")
+    TEST_ANG = {"01": 30.0, "02": 60.0, "03": 70.0, "04_leaf": 40.0}
+    axes = {}        # bn -> bone-local flexion axis
+    hand_info = {}   # side -> (tails, palm)
     for side in ("_l", "_r"):
-        # rest positions
         heads, tails = {}, {}
         for bn in finger_bones:
             if not bn.endswith(side) or bn not in pb:
@@ -82,9 +95,7 @@ def compute_geo_curl_axes(tgt_arm, finger_bones):
             tails[bn] = pb[bn].tail.copy()
         if not heads:
             continue
-        fingers = ("index", "middle", "ring", "pinky")
-        mcps = [heads[f"{f}_01{side}"] for f in fingers
-                if f"{f}_01{side}" in heads]
+        mcps = [heads[f"{f}_01{side}"] for f in FINGERS if f"{f}_01{side}" in heads]
         hand_bn = f"hand{side}"
         if len(mcps) < 2 or hand_bn not in pb:
             continue
@@ -94,37 +105,65 @@ def compute_geo_curl_axes(tgt_arm, finger_bones):
         mi = heads.get(f"index_01{side}")
         mm = heads.get(f"middle_01{side}")
         mp = heads.get(f"pinky_01{side}")
-        n_palm = None
-        if mi is not None and mm is not None and mp is not None:
-            n_palm = (mi - mp).cross(wrist - mm)
-            if n_palm.length > 1e-8:
-                n_palm = n_palm.normalized()
+        if mi is None or mm is None or mp is None:
+            continue
+        n_palm = (mi - mp).cross(wrist - mm)
+        if n_palm.length < 1e-8:
+            continue
+        n_palm = n_palm.normalized()
+        hand_info[side] = (tails, palm)
         for bn in heads:
-            if not any(bn.startswith(f + "_") for f in fingers + ("thumb",)):
+            if not any(bn.startswith(f + "_") for f in FINGERS + ("thumb",)):
                 continue
-            b = tgt_arm.data.bones[bn]
+            b = bones[bn]
             h, t = heads[bn], tails[bn]
             d = t - h
             if d.length < 1e-6:
                 # zero-length leaf: inherit the parent segment's direction
                 d = (h - heads[b.parent.name]) if (b.parent and b.parent.name in heads) else Vector((0, 1, 0))
             d = d.normalized()
-            mid = (h + t) * 0.5
-            v = palm - mid
-            v_perp = v - d * v.dot(d)
-            if v_perp.length < 1e-4 and n_palm is not None:
-                a_w = n_palm
-                sign = 1.0 if a_w.cross(d).dot(v) > 0 else -1.0
-            elif v_perp.length < 1e-4:
+            a_w = d.cross(n_palm)
+            if a_w.length < 1e-6:
+                # finger aimed (near) straight out of the palm plane: fall back
+                # to an axis perpendicular to d, toward the wrist
+                a_w = d.cross(wrist - h)
+            if a_w.length < 1e-6:
                 continue
-            else:
-                a_w = d.cross(v_perp).normalized()
-                sign = 1.0
+            a_w = a_w.normalized()
             R0 = b.matrix_local.to_3x3()
-            a_l = (R0.transposed() @ a_w)
+            a_l = R0.transposed() @ a_w
             if a_l.length < 1e-8:
                 continue
-            out[bn] = (a_l.normalized(), sign)
+            axes[bn] = a_l.normalized()
+    # decide the curl sign per hand by trial curl of the middle-finger chain
+    sign_by_side = {}
+    for side, (tails, palm) in hand_info.items():
+        chain = [bn for bn in (f"middle_{s}{side}" for s in SEGS) if bn in axes]
+        if len(chain) < 2:
+            sign_by_side[side] = 1.0
+            continue
+        rest_world = {bn: bones[bn].matrix_local.copy() for bn in chain}
+        best_sign, best_dist = 1.0, None
+        for sign in (1.0, -1.0):
+            M, parent = {}, None
+            for bn in chain:
+                seg = "04_leaf" if "_leaf" in bn else bn.split("_")[1]
+                R = Matrix.Rotation(math.radians(TEST_ANG[seg]) * sign, 4, axes[bn])
+                if parent is None:
+                    M[bn] = rest_world[bn] @ R
+                else:
+                    M[bn] = M[parent] @ (rest_world[parent].inverted() @ rest_world[bn]) @ R
+                parent = bn
+            leaf = chain[-1]
+            tip = M[leaf] @ (rest_world[leaf].inverted() @ tails[leaf])
+            dist = (tip - palm).length
+            if best_dist is None or dist < best_dist:
+                best_dist, best_sign = dist, sign
+        sign_by_side[side] = best_sign
+    out = {}
+    for bn, a_l in axes.items():
+        side = "_l" if bn.endswith("_l") else "_r"
+        out[bn] = (a_l, sign_by_side.get(side, 1.0))
     return out
 
 
