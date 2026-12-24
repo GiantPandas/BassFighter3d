@@ -151,8 +151,20 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
 
-    # --- import source FBX
-    bpy.ops.import_scene.fbx(filepath=in_fbx)
+    # --- import source (FBX, or BVH — e.g. Kimodo text-to-motion output)
+    bvh_frame_time = None
+    if in_fbx.lower().endswith(".bvh"):
+        import addon_utils
+        addon_utils.enable("io_anim_bvh", default_set=False)
+        bpy.ops.import_anim.bvh(filepath=in_fbx)
+        # Blender's BVH importer doesn't set the scene fps; read it from the file
+        with open(in_fbx, encoding="utf-8", errors="ignore") as f:
+            for line in f:
+                if "Frame Time:" in line:
+                    bvh_frame_time = float(line.split()[-1])
+                    break
+    else:
+        bpy.ops.import_scene.fbx(filepath=in_fbx)
     src_arms = [o for o in bpy.data.objects if o.type == "ARMATURE"]
     if not src_arms:
         print("ERROR: no armature in", in_fbx)
@@ -222,7 +234,8 @@ def main():
         print("ERROR: source armature has no animation")
         sys.exit(1)
     f0, f1 = action.frame_range
-    src_fps = scene.render.fps or 30
+    # BVH: fps comes from the file's Frame Time; FBX: scene fps (set on import)
+    src_fps = (1.0 / bvh_frame_time) if bvh_frame_time else (scene.render.fps or 30)
     duration = (f1 - f0) / src_fps
     n_frames = max(2, int(round(duration * fps_out)) + 1)
 

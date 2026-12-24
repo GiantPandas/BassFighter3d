@@ -12,6 +12,39 @@ your FBX ──> tools/moc_import.py (Blender) ──> assets/animations/<clip>.
                           fighter_model.gd LIBRARIES + MoveData <── wires it in
 ```
 
+## Text-to-motion with NVIDIA Kimodo (no mocap needed)
+
+`tools/kimodo_gen.py` generates skeletal motion from a text prompt using
+[NVIDIA Kimodo](https://github.com/nv-tlabs/kimodo) + the lightweight
+[Qwen3-0.6B encoder adapter](https://github.com/ubaada/kimodo-qwen-adapter)
+(q4 quantization runs in <1 GB VRAM — fine on the laptop's RTX 3050 Ti).
+Outputs a **BVH** on the SOMA-77 skeleton, which `moc_import.py` retargets to
+the UAL skeleton like any other source:
+
+```sh
+# 1. prompt -> BVH (first run downloads ~2.5 GB of weights; needs ~/kimodo-venv)
+~/kimodo-venv/bin/python tools/kimodo_gen.py \
+    "A fighter throws a strong right cross punch." \
+    tools/test_data/kimodo_punch.bvh --frames 60 --quant q4
+
+# 2. BVH -> UAL GLB (Kimodo-specific bone map: SOMA 'LeftLeg' is the THIGH,
+#    unlike Mixamo where 'Leg' is the shin)
+~/blender/blender --background --python tools/moc_import.py -- \
+    tools/test_data/kimodo_punch.bvh assets/animations/kimodo_punch.glb \
+    --map tools/kimodo_bone_map.json
+
+# 3. validate (same as the FBX path)
+~/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --path . --import
+~/godot/Godot_v4.7.2-stable_linux.x86_64 --headless --path . \
+    -s res://tools/check_mocap.gd -- res://assets/animations/kimodo_punch.glb
+```
+
+Licences: Kimodo code Apache-2.0, checkpoints NVIDIA Open Model License
+(commercial use OK, no ownership claim on generated motion). `moc_import.py`
+accepts `.bvh` input natively (reads Frame Time from the file for fps).
+Kimodo constraints (target poses, end-effector paths) are not yet wired —
+pure text prompts only; add via `kimodo_gen.py --constraints` if needed.
+
 ## 1. Convert an FBX
 
 ```sh
