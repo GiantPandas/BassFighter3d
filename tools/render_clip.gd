@@ -10,7 +10,7 @@ extends SceneTree
 ## short warm-up first — the first seeks after play() land before the mixer has
 ## initialized (probe_facing lesson), so warm-up frames are not captured.
 
-const SIZE := Vector2i(640, 640)
+const SIZE := Vector2i(1280, 1280)
 const OUT_DIR := "/home/tiger/.hermes/profiles/minty-godotgamedev/cache/scratch/kimodo_render/"
 
 
@@ -83,13 +83,18 @@ func _render(character: CharacterData, clip: StringName, out_fps: int) -> void:
 	for i in 4:
 		await process_frame
 
-	# camera: full-body 3/4 front shot aimed at the eyes (render_guest_check pattern)
-	var eye := model.eye_position()
+	# camera: full-body 3/4 front shot that TRACKS the pelvis every frame. The old
+	# fixed eye-aimed camera lost the character during crouches/travel (frames cropped
+	# at the edges and read as "missing body"), so re-aim at the live pelvis each frame.
 	var camera := Camera3D.new()
-	camera.fov = 40.0
+	camera.fov = 42.0
 	vp.add_child(camera)
-	camera.look_at_from_position(eye + Vector3(1.0, 0.2, -2.8), eye)
 	camera.current = true
+	var skeleton := model.skeleton
+	var pelvis_idx := skeleton.find_bone("pelvis")
+	if pelvis_idx < 0:
+		pelvis_idx = skeleton.find_bone("spine_01")
+	var cam_offset := Vector3(3.1, 0.55, -0.5) # side-3/4: punch extends across frame, not at camera
 	for i in 3:
 		await process_frame
 
@@ -97,6 +102,11 @@ func _render(character: CharacterData, clip: StringName, out_fps: int) -> void:
 	for i in n:
 		var t := float(i) / out_fps
 		model.show_clip(clip, t, 1.0, 1.0 / 60.0)
+		await process_frame
+		skeleton.force_update_all_bone_transforms()
+		var focus := skeleton.get_bone_global_pose(pelvis_idx).origin if pelvis_idx >= 0 else model.eye_position()
+		camera.position = focus + cam_offset
+		camera.look_at(focus + Vector3(0.0, 0.15, 0.0), Vector3.UP)
 		await process_frame
 		var path := OUT_DIR + "frame_%03d.png" % i
 		vp.get_texture().get_image().save_png(path)

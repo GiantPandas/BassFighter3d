@@ -19,3 +19,7 @@ CLAUDE.md
 
 # Local tool settings
 .claude/
+
+# Python bytecode
+__pycache__/
+*.pyc

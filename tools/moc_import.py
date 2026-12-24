@@ -17,6 +17,7 @@ Writes OUTPUT.glb plus OUTPUT.report.json (mapping coverage, scale, frames).
 """
 import bpy
 import json
+import math
 import os
 import re
 import sys
@@ -25,10 +26,41 @@ from mathutils import Matrix, Quaternion, Vector
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+# ---------------------------------------------------------------- hand poses
+# Procedural finger poses layered on retargeted motion. Kimodo (and the UAL packs)
+# leave the finger bones at a static open/rest pose, so the hand never closes. A
+# pose curls each finger segment about its bone-local flexion axis. Verified on the
+# base rig (rendered test): curling index/middle/ring/pinky about bone-local +X folds
+# the fingertips into the palm (a real fist); -X hyperextends them over the hand and
+# +/-Z splays them sideways. Angles are degrees per segment; sign_r/sign_l flip the
+# (mirrored) left hand. Applied per bone as an extra local rotation:
+#   world_matrix @ Matrix.Rotation(radians(angle)*sign, 4, axis)
+HAND_POSES = {
+    "open": {},  # explicit no-op: leave the retargeted (rest) hand as-is
+    "fist": {
+        "axis": "x",
+        "sign_r": 1.0,
+        "sign_l": 1.0,
+        "fingers": {"01": 12, "02": 86, "03": 90, "04_leaf": 54},
+        "thumb": {"01": 20, "02": 34, "03": 28, "04_leaf": 10},
+        "thumb_axis": "x",
+    },
+    "relaxed": {
+        "axis": "x",
+        "sign_r": 1.0,
+        "sign_l": -1.0,
+        "fingers": {"01": 6, "02": 30, "03": 32, "04_leaf": 18},
+        "thumb": {"01": 8, "02": 14, "03": 12, "04_leaf": 5},
+        "thumb_axis": "x",
+    },
+}
+
+
 # ---------------------------------------------------------------- args
 def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    opts = {"mirror": False, "fps": 30.0, "clip": None,
+    opts = {"mirror": False, "fps": 30.0, "clip": None, "hand_pose": None,
+            "axis_l": None, "sign_l": None,
             "map": os.path.join(REPO, "tools", "mocap_bone_map.json"),
             "target": os.path.join(REPO, "assets", "characters", "base", "Superhero_Male_FullBody.gltf")}
     positional = []
@@ -37,8 +69,11 @@ def parse_args():
         a = argv[i]
         if a == "--mirror":
             opts["mirror"] = True
-        elif a in ("--fps", "--map", "--target", "--clip"):
-            opts[a[2:]] = float(argv[i + 1]) if a == "--fps" else argv[i + 1]
+        elif a in ("--fps", "--sign_l"):
+            opts[a[2:]] = float(argv[i + 1])
+            i += 1
+        elif a in ("--map", "--target", "--clip", "--hand_pose", "--axis_l"):
+            opts[a[2:]] = argv[i + 1]
             i += 1
         else:
             positional.append(a)
@@ -222,6 +257,45 @@ def main():
     tgt_rest_q = {n: tgt_arm.data.bones[n].matrix_local.to_quaternion() for n in tgt_names}
     tgt_rest_t = {n: tgt_arm.data.bones[n].matrix_local.to_translation() for n in tgt_names}
 
+    # procedural hand pose: precompute each finger bone's extra local curl rotation
+    hand_curl_m = {}
+    hp_name = opts.get("hand_pose")
+    if hp_name:
+        if hp_name not in HAND_POSES:
+            print(f"ERROR: unknown --hand_pose '{hp_name}'. Available: {sorted(HAND_POSES)}")
+            sys.exit(1)
+        pose = HAND_POSES[hp_name]
+        # CLI overrides for left-hand tuning (--axis_l / --sign_l) without editing the table
+        if opts.get("axis_l") or opts.get("sign_l") is not None:
+            pose = dict(pose)
+            if opts.get("axis_l"):
+                pose["axis_l"] = opts["axis_l"]
+                pose["thumb_axis_l"] = opts["axis_l"]
+            if opts.get("sign_l") is not None:
+                pose["sign_l"] = opts["sign_l"]
+        axis = pose.get("axis", "x").upper()
+        # Left hand can need a different axis: its finger bones are mirrored, so the
+        # bone-local flex axis that folds the right hand into a palm does not always
+        # fold the left. axis_l/thumb_axis_l override per side (default = right's).
+        axis_l = pose.get("axis_l", axis).upper()
+        thumb_axis = pose.get("thumb_axis", pose.get("axis", "x")).upper()
+        thumb_axis_l = pose.get("thumb_axis_l", thumb_axis).upper()
+        sign_r = pose.get("sign_r", 1.0)
+        sign_l = pose.get("sign_l", -1.0)
+        for finger in ("index", "middle", "ring", "pinky"):
+            for side, sign, ax in (("_r", sign_r, axis), ("_l", sign_l, axis_l)):
+                for seg, ang in pose.get("fingers", {}).items():
+                    bn = f"{finger}_{seg}{side}"
+                    if bn in tgt_mapped:
+                        hand_curl_m[bn] = Matrix.Rotation(math.radians(ang) * sign, 4, ax)
+        for side, sign, ax in (("_r", sign_r, thumb_axis), ("_l", sign_l, thumb_axis_l)):
+            for seg, ang in pose.get("thumb", {}).items():
+                bn = f"thumb_{seg}{side}"
+                if bn in tgt_mapped:
+                    hand_curl_m[bn] = Matrix.Rotation(math.radians(ang) * sign, 4, ax)
+        if hand_curl_m:
+            print(f"hand pose '{hp_name}': curling {len(hand_curl_m)} finger bones")
+
     # scale: leg length (hips -> ankle) source vs target
     def leg_len(arm_rest_t, hips, foot_l, foot_r):
         h = arm_rest_t[hips]
@@ -301,6 +375,11 @@ def main():
             # pb.matrix is ARMATURE-SPACE (world): assign the composed world
             # matrix, Blender derives the parent-relative local transform.
             pb.matrix = m
+            # CRITICAL: re-evaluate the depsgraph so this bone's world matrix is
+            # current BEFORE the next (child) bone derives its local transform
+            # from it. Without this, children solve against a stale parent and
+            # the error compounds down the chain (arm stretches to metres).
+            bpy.context.view_layer.update()
             pb.keyframe_insert(data_path="location", frame=i + 1)
             pb.keyframe_insert(data_path="rotation_quaternion", frame=i + 1)
             pb.keyframe_insert(data_path="scale", frame=i + 1)
@@ -327,6 +406,8 @@ def main():
                 world_m[n] = tgt_arm.data.bones[parent.name].matrix_local @ m_local
             else:
                 world_m[n] = m_local
+            if n in hand_curl_m:
+                world_m[n] = world_m[n] @ hand_curl_m[n]
             _key(tgt_pb[n], world_m[n])
 
     # --- dummy skinned mesh: without a skin Godot's glTF importer treats the

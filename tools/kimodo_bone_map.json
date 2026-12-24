@@ -41,7 +41,7 @@
     {"pattern": "spine", "target": "spine"},
     {"pattern": "pelvis|hips", "target": "pelvis"}
   ],
-  "exclude_fingers": true,
+  "exclude_fingers": false,
   "finger_words": {
     "index": "index", "fingers1": "index", "pointer": "index",
     "middle": "middle",
