@@ -8,6 +8,7 @@ const LIBRARIES := {
 	&"ual1": preload("res://assets/animations/UAL1_Standard.glb"),
 	&"ual2": preload("res://assets/animations/UAL2_Standard.glb"),
 	&"fight": preload("res://assets/animations/fight_anims.res"),
+	&"kimodo": preload("res://assets/animations/kimodo_punch.glb"),
 }
 const BLEND_TIME := 0.08
 ## Outfit fabrics: weave normal map, roughness map ("" = flat roughness), UV tiling,

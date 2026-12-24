@@ -100,11 +100,21 @@ def map_bones(src_names, tgt_names, cfg, mirror):
     explicit = cfg.get("explicit", {})
     rules = cfg.get("rules", [])
     fingers = cfg.get("finger_words", {})
+    exclude_fingers = cfg.get("exclude_fingers", False)
     tgt_set = set(tgt_names)
     mapping, unmapped = {}, []
     for src in src_names:
         side = side_of(src)
         norm = norm_name(src, prefixes)
+        # Optional finger exclusion: cross-skeleton finger retargeting is unreliable
+        # (Kimodo SOMA fingers fling the game's finger meshes). Skip finger bones
+        # entirely so they stay at the target's rest pose instead of falling through
+        # to the (hand|wrist) rule and collapsing onto the hand bone.
+        if exclude_fingers and side:
+            core = _strip_side(norm, side)
+            if any(re.search(word + r"(\d+|end|leaf)?$", core) for word in fingers):
+                unmapped.append(src)
+                continue
         tgt = None
         # 1) explicit (try side-suffixed variants too)
         cands = [norm]
@@ -343,12 +353,13 @@ def main():
 
     # clean clip name (default: input file stem)
     clip_name = opts.get("clip") or os.path.splitext(os.path.basename(in_fbx))[0]
-    if tgt_arm.animation_data and tgt_arm.animation_data.action:
-        tgt_arm.animation_data.action.name = clip_name
 
     # export sanity: the glTF exporter can pick up stray actions (it emitted a
     # rest-pose "Armature|Armature|ArmatureAction" duplicate that poisons the
     # mixer when played). Keep ONLY the intended action, clear NLA.
+    # NB: BEFORE renaming — the source rig's imported action often holds the
+    # same name (BVH/FBX stem == clip stem); renaming first collides and
+    # Blender silently appends ".001" to the exported clip.
     if tgt_arm.animation_data:
         tgt_act = tgt_arm.animation_data.action
         for tr in list(tgt_arm.animation_data.nla_tracks):
@@ -356,6 +367,7 @@ def main():
         for other in list(bpy.data.actions):
             if other != tgt_act:
                 bpy.data.actions.remove(other)
+        tgt_act.name = clip_name
 
     # --- export GLB (armature + dummy skin mesh)
     bpy.ops.object.select_all(action="DESELECT")
