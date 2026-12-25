@@ -45,6 +45,11 @@ accepts `.bvh` input natively (reads Frame Time from the file for fps).
 Kimodo constraints (target poses, end-effector paths) are not yet wired —
 pure text prompts only; add via `kimodo_gen.py --constraints` if needed.
 
+**Full end-to-end recipe** (batch generation, prompt-design rules, character-GIF renders, the
+interactive pick sheet for user curation via `tools/make_picksheet.py`, and the rename/commit
+flow): see the `godot-game-dev` skill's `references/animation-generation.md` +
+`references/candidate-curation.md`.
+
 ## 1. Convert an FBX
 
 ```sh
