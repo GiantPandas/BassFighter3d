@@ -113,7 +113,9 @@ def gen_bvh(args, bvh: Path) -> None:
         cmd = [KIMODO_PY, "tools/kimodo_punch_constraint.py", bvh,
                "--frames", args.frames, "--seed", args.seed,
                "--impact-frame", args.impact_frame, "--quant", args.quant,
-               "--steps", args.steps]
+               "--steps", args.steps, "--punch-type", args.punch_type,
+               "--hook-bulge", str(args.hook_bulge),
+               "--hook-waypoints", str(args.hook_waypoints)]
         if args.right_impact:
             cmd.append(f"--right-impact={args.right_impact}")
         if args.right_guard:
@@ -244,6 +246,12 @@ def main() -> None:
     ap.add_argument("--right-impact", default=None, help="punch: right-hand impact x,y,z")
     ap.add_argument("--right-guard", default=None, help="punch: right-hand guard x,y,z")
     ap.add_argument("--left-guard", default=None, help="punch: left-hand guard x,y,z")
+    ap.add_argument("--punch-type", default="straight", choices=["straight", "hook"],
+                    help="punch: straight guard->impact rail, or lateral hook arc")
+    ap.add_argument("--hook-bulge", type=float, default=0.28,
+                    help="punch hook: lateral bulge of the arc apex (metres)")
+    ap.add_argument("--hook-waypoints", type=int, default=3,
+                    help="punch hook: intermediate constraint keyframes on the arc")
     ap.add_argument("--hand-pose", default="fist", help="fist | relaxed | open | none")
     ap.add_argument("--axis-l", default=None,
                     help="left-hand curl axis override (default: geometric per-bone axes)")

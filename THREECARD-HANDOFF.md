@@ -131,6 +131,29 @@ You're picking up two animation tasks Minty can't finish here. **Kimodo (the tex
 >   path is curved (the tool prints per-waypoint IK errors + the hand
 >   trajectory table — check `reach_xz` dips then recovers, and the lateral
 >   x sweeps out-and-back).
+>
+> **RESOLVED 2026-12-24 (Minty/Kimodo machine)** — first hook clip generated
+> and verdict is **PASS**. `make_anim.py` now forwards `--punch-type
+> {straight,hook}`, `--hook-bulge`, `--hook-waypoints` to the constraint tool
+> (one command: `python3 tools/make_anim.py kimodo_hookA --type punch
+> --punch-type hook --seed 7 --impact-frame 22`). Results for `kimodo_hookA`
+> (seed 7, impact 22, bulge 0.28, 3 waypoints):
+> - IK err ≈ 0.00000 at all 5 constraint frames; constraint frames [0,4,9,13,22].
+> - Hand trajectory: lateral x sweeps OUT (-0.20 → -0.42) then curves BACK
+>   (-0.28 → -0.11 → -0.05 at impact); reach_xz rises 0.25 → 0.67 then
+>   recovers; feet grounded throughout.
+> - Skeleton GIF (`skeleton_renders/kimodo_hookA_skeleton.gif`): reads as a
+>   real out-and-around hook, hands clenched. Mesh render (kenji, side-3/4):
+>   hook arc + fists confirmed, no tearing/spikes/detached limbs.
+> - QC gotcha found + explained: skeleton frames 55-56 can read as a
+>   "spike/triangle" near the head — that is the recovered hand + curled
+>   finger tubes passing beside the head (z ≈ -0.15), fully connected;
+>   `tools/probe_bone_pops.gd` (NEW: per-frame bone world-position continuity
+>   probe) confirms no bone pops (frames 51-52 fast motion is coordinated
+>   whole-arm, ≤0.116 m/frame, same profile as the punchB control).
+>   Also: `render_clip.gd`'s FIRST captured frame can render dark/empty —
+>   a capture quirk, not clip data (frame 1 onward clean).
+> - `sim_test` after the pull + this clip: 0 failures.
 
 **Problem:** `tools/kimodo_punch_constraint.py` drives the striking hand along a **straight guard→impact line** (LM-IK on limb presets), so every "punch" is a straight thrust. A **hook** (or uppercut arc / swing) needs a **curved end-effector path** — the hand should sweep an arc with a bent elbow, not rail straight. Proof: the `kimodo_punchD` hook attempt (lateral right-impact `0.40,1.32,0.50`) rendered as a straight lateral reach, not a hook.
 
@@ -175,6 +198,6 @@ You're picking up two animation tasks Minty can't finish here. **Kimodo (the tex
 
 - Pipeline `make_anim.py` is built + **verified end-to-end** (gen→retarget→import→register→render). The Godot re-import bug (stale `.scn`, no `.res` → `No loader found … expected AnimationLibrary`) is fixed by purging the GLB's `.godot/imported/*` artifacts + touching the source before re-scan.
 - 5 punch candidates `kimodo_punchA..E` generated + registered + rendered. Verdict: **B (seed 7, impact 22) = cleanest**; A good but stiffer; C bent at impact; D straight lateral (not a hook); E = script-validation clip.
-- **Left-hand fist: FIXED (Task 1 — flexion curl axis `a = d × palm normal`, so fingers fold DOWN into the palm on both hands, not sideways). Thumb: FIXED (same-day follow-up — target-driven axis toward the knuckle line + per-hand thumb-sign calibration, so the thumb WRAPS over the curled fingers instead of thumbs-down). Mesh-verified: both hands clenched fists, thumb across the front. True hooks/arcs: IMPLEMENTED (Task 2 — `--punch-type hook`, arc geometry unit-tested; final render verdict needs a Kimodo machine).**
+- **Left-hand fist: FIXED (Task 1 — flexion curl axis `a = d × palm normal`, so fingers fold DOWN into the palm on both hands, not sideways). Thumb: FIXED (same-day follow-up — target-driven axis toward the knuckle line + per-hand thumb-sign calibration, so the thumb WRAPS over the curled fingers instead of thumbs-down). Mesh-verified: both hands clenched fists, thumb across the front. True hooks/arcs: IMPLEMENTED (Task 2 — `--punch-type hook`) AND VERIFIED on the Kimodo machine 2026-12-24: `kimodo_hookA` (seed 7, impact 22) renders as a real out-and-around hook with clenched fists; IK err ≈ 0, hand sweeps out (x -0.20→-0.42) then curves back (-0.05 at impact); see Task 2 resolution + `tools/probe_bone_pops.gd`.**
 - **Windows port (2026-12-24):** `make_anim.py` resolves tools via `$GODOT_BIN`/`$BLENDER_BIN`/`$KIMODO_PY` env overrides, then `~/...` candidates, then PATH — Minty's Linux defaults unchanged; a missing tool only fails when its stage runs (`--skip-gen` works without the kimodo venv). `render_skeleton.gd` takes an optional 4th CLI arg (output dir). Verified end-to-end on Windows: Blender 5.2.2 + Godot 4.7.2 + ffmpeg 9.1.
 - **Blender 5.x glTF exporter pitfall (fixed):** the 5.x exporter CULLS face-less meshes — and with them the dummy skin's armature modifier, so the GLB exported `skins: 0` (Godot then gets plain-node tracks, no `Skeleton3D`). `moc_import.py` now puts one triangle in `DummySkin` to keep the skinned-mesh export path alive on 5.x (harmless on 4.x). If a retargeted clip ever renders as a static/rest pose, check the GLB has `skins: 1` first.
