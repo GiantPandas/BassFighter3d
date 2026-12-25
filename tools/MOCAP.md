@@ -47,8 +47,8 @@ pure text prompts only; add via `kimodo_gen.py --constraints` if needed.
 
 **Full end-to-end recipe** (batch generation, prompt-design rules, character-GIF renders, the
 interactive pick sheet for user curation via `tools/make_picksheet.py`, and the rename/commit
-flow): see the `godot-game-dev` skill's `references/animation-generation.md` +
-`references/candidate-curation.md`.
+flow): see [`ANIMATION_RECIPE.md`](ANIMATION_RECIPE.md) in this repo (the agent-automated
+version lives in the `godot-game-dev` skill).
 
 ## 1. Convert an FBX
 

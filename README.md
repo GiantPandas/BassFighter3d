@@ -96,6 +96,14 @@ tests/     headless simulation tests
 ```
 
 
+## Adding new animations
+
+New fighter moves can be generated from a text prompt with NVIDIA Kimodo, retargeted onto the
+game rig, QC-rendered on a fighter, and committed. The end-to-end recipe (prompt → generate →
+retarget → validate → register → QC GIF → pick sheet → rename → commit) lives in
+[tools/ANIMATION_RECIPE.md](tools/ANIMATION_RECIPE.md); import/retarget/bone-mapping internals in
+[tools/MOCAP.md](tools/MOCAP.md).
+
 ## Credits
 
 Third-party assets in the game are CC0 except Aelia's model (CC BY), all credited in [assets/CREDITS.md](assets/CREDITS.md) (the logo is lettered with the Permanent Marker font, Apache 2.0, kept in `tools/fonts/`):
