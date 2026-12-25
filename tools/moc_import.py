@@ -197,7 +197,7 @@ def compute_geo_curl_axes(tgt_arm, finger_bones):
 def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     opts = {"mirror": False, "fps": 30.0, "clip": None, "hand_pose": None,
-            "axis_l": None, "sign_l": None,
+            "axis_l": None, "sign_l": None, "detrend_root": False,
             "map": os.path.join(REPO, "tools", "mocap_bone_map.json"),
             "target": os.path.join(REPO, "assets", "characters", "base", "Superhero_Male_FullBody.gltf")}
     positional = []
@@ -206,6 +206,8 @@ def parse_args():
         a = argv[i]
         if a == "--mirror":
             opts["mirror"] = True
+        elif a == "--detrend-root":
+            opts["detrend_root"] = True
         elif a in ("--fps", "--sign_l"):
             opts[a[2:]] = float(argv[i + 1])
             i += 1
@@ -494,6 +496,24 @@ def main():
     scene.frame_start, scene.frame_end = 1, n_frames
     scene.render.fps = int(round(fps_out))
 
+    # Optional root-drift removal: text-prompt clips often creep across the floor
+    # (Kimodo bakes slow root travel — measured ~9 cm/s backwards on the slip).
+    # Subtract the straight start->end trend from the hips' horizontal displacement
+    # so the clip stays in place, keeping the vertical bob and all short-term motion.
+    detrend0 = detrend1 = None
+    if opts.get("detrend_root") and src_hips and n_frames > 1:
+        _xs = []
+        for i in range(n_frames):
+            t = i / fps_out
+            src_frame = f0 + (t / duration) * (f1 - f0) if duration > 0 else f0
+            scene.frame_set(int(round(src_frame)))
+            bpy.context.view_layer.update()
+            dt = src_pb[src_hips].matrix.to_translation() - src_rest_t[src_hips]
+            if opts["mirror"]:
+                dt.x = -dt.x
+            _xs.append((dt.x, dt.y))   # Blender horizontal plane is x,y (z is up)
+        detrend0, detrend1 = _xs[0], _xs[-1]
+
     for i in range(n_frames):
         t = i / fps_out
         src_frame = f0 + (t / duration) * (f1 - f0) if duration > 0 else f0
@@ -516,6 +536,10 @@ def main():
             d_t = src_pb[src_hips].matrix.to_translation() - src_rest_t[src_hips]
             if opts["mirror"]:
                 d_t.x = -d_t.x
+            if detrend0 is not None:
+                frac = i / (n_frames - 1)
+                d_t.x -= detrend0[0] + (detrend1[0] - detrend0[0]) * frac
+                d_t.y -= detrend0[1] + (detrend1[1] - detrend0[1]) * frac
             root_t = root_rest_t + d_t * scale
         else:
             root_t = root_rest_t

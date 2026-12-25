@@ -27,6 +27,9 @@ def main():
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--quant", default="q4", choices=("bf16", "fp16", "q8", "q4"),
                     help="q4 = <1 GB VRAM (RTX 3050 Ti friendly)")
+    ap.add_argument("--post-process", action="store_true",
+                    help="enable Kimodo post-processing (foot-contact cleanup; the "
+                         "docs recommend it when foot plant matters)")
     args = ap.parse_args()
 
     sys.path.insert(0, ADAPTER_DIR)
@@ -53,7 +56,7 @@ def main():
             prompts=[args.prompt],
             num_frames=args.frames,
             num_denoising_steps=args.steps,
-            post_processing=False,
+            post_processing=args.post_process,
             return_numpy=False,
             progress_bar=lambda x: x,
         )

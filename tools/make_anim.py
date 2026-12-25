@@ -130,6 +130,8 @@ def gen_bvh(args, bvh: Path) -> None:
         cmd = [KIMODO_PY, "tools/kimodo_gen.py", args.prompt, bvh,
                "--frames", args.frames, "--seed", args.seed,
                "--quant", args.quant, "--steps", args.steps]
+        if args.post_process:
+            cmd.append("--post-process")
     run(cmd)
     if not bvh.exists():
         sys.exit(f"generation did not produce {bvh}")
@@ -146,6 +148,8 @@ def retarget(args, bvh: Path, glb: Path, clip: str) -> None:
         cmd += ["--axis_l", args.axis_l]
     if args.sign_l is not None:
         cmd += ["--sign_l", str(args.sign_l)]
+    if args.detrend_root:
+        cmd.append("--detrend-root")
     run(cmd)
     if not glb.exists():
         sys.exit(f"retarget did not produce {glb}")
@@ -242,6 +246,11 @@ def main() -> None:
     ap.add_argument("--frames", type=int, default=60, help="clip length (30 fps)")
     ap.add_argument("--steps", type=int, default=50, help="diffusion denoising steps")
     ap.add_argument("--quant", default="q4", choices=["bf16", "fp16", "q8", "q4"])
+    ap.add_argument("--post-process", action="store_true",
+                    help="prompt type: forward --post-process to kimodo_gen.py")
+    ap.add_argument("--detrend-root", action="store_true",
+                    help="retarget: subtract linear root XZ drift (stops slow "
+                         "backward creep in prompt-only clips)")
     ap.add_argument("--impact-frame", type=int, default=28, help="punch: impact frame")
     ap.add_argument("--right-impact", default=None, help="punch: right-hand impact x,y,z")
     ap.add_argument("--right-guard", default=None, help="punch: right-hand guard x,y,z")

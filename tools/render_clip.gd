@@ -84,6 +84,10 @@ func _render(character: CharacterData, clip: StringName, out_fps: int, cam_offse
 		print("MISSING CLIP ", clip)
 		return
 	var length: float = model.player.get_animation(clip).length
+	# per-clip subdirectory so consecutive renders don't overwrite each other
+	var clip_tag := String(clip).split("/")[-1]
+	var out_dir := OUT_DIR + clip_tag + "/"
+	DirAccess.make_dir_recursive_absolute(out_dir)
 
 	# warm up: establish the clip + let the mixer initialize (uncaptured)
 	model.show_clip(clip, 0.0, 1.0, 1.0 / 60.0)
@@ -116,10 +120,10 @@ func _render(character: CharacterData, clip: StringName, out_fps: int, cam_offse
 		camera.position = focus + cam_offset
 		camera.look_at(focus + Vector3(0.0, 0.15, 0.0), Vector3.UP)
 		await process_frame
-		var path := OUT_DIR + "frame_%03d.png" % i
+		var path := out_dir + "frame_%03d.png" % i
 		vp.get_texture().get_image().save_png(path)
 		if i % 15 == 0:
 			print("  frame ", i, "/", n, " t=", t)
-	print("captured ", n, " frames to ", OUT_DIR)
+	print("captured ", n, " frames to ", out_dir)
 	vp.queue_free()
 	await process_frame
