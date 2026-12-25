@@ -86,7 +86,7 @@ func _render(character: CharacterData, clip: StringName, out_fps: int, cam_offse
 	var length: float = model.player.get_animation(clip).length
 	# per-clip subdirectory so consecutive renders don't overwrite each other
 	var clip_tag := String(clip).split("/")[-1]
-	var out_dir := OUT_DIR + clip_tag + "/"
+	var out_dir := OUT_DIR + String(character.id) + "_" + clip_tag + "/"
 	DirAccess.make_dir_recursive_absolute(out_dir)
 
 	# warm up: establish the clip + let the mixer initialize (uncaptured)
