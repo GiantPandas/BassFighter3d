@@ -3,13 +3,13 @@
 importer="animation_library"
 importer_version=1
 type="AnimationLibrary"
-uid="uid://d1drffa522ji1"
-path="res://.godot/imported/kimodo_slip2.glb-dc8be641c5706cde65e558c03cca1d2f.res"
+uid="uid://4eejowhgthq1"
+path="res://.godot/imported/kimodo_slip3.glb-dc81a5c16c04d85013b9a0822545d5db.res"
 
 [deps]
 
-source_file="res://assets/animations/kimodo_slip2.glb"
-dest_files=["res://.godot/imported/kimodo_slip2.glb-dc8be641c5706cde65e558c03cca1d2f.res"]
+source_file="res://assets/animations/kimodo_slip3.glb"
+dest_files=["res://.godot/imported/kimodo_slip3.glb-dc81a5c16c04d85013b9a0822545d5db.res"]
 
 [params]
 

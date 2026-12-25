@@ -1,6 +1,6 @@
 {
- "input": "/home/tiger/BassFighter3d/tools/test_data/kimodo_slip2.bvh",
- "output": "/home/tiger/BassFighter3d/assets/animations/kimodo_slip2.glb",
+ "input": "/home/tiger/BassFighter3d/tools/test_data/kimodo_slip3.bvh",
+ "output": "/home/tiger/BassFighter3d/assets/animations/kimodo_slip3.glb",
  "frames": 90,
  "fps": 30.0,
  "duration_s": 2.967,

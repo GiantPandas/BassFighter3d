@@ -24,6 +24,13 @@ func _initialize() -> void:
 	var char_id := args[0] if args.size() > 0 else "kenji"
 	var clip := StringName(args[1]) if args.size() > 1 else &"kimodo/kimodo_punch"
 	var out_fps := int(args[2]) if args.size() > 2 else 30
+	# optional 4th arg: camera offset "x,y,z" (default side-3/4) — lets QC renders
+	# come from the angle a defect was actually spotted at (e.g. rear-3/4 for neck clipping)
+	var cam_offset := Vector3(3.1, 0.55, -0.5)
+	if args.size() > 3:
+		var parts := args[3].split(",")
+		if parts.size() == 3:
+			cam_offset = Vector3(float(parts[0]), float(parts[1]), float(parts[2]))
 	var roster: Array = root.get_node("GameState").roster
 	var character: CharacterData = null
 	for c: CharacterData in roster:
@@ -34,12 +41,12 @@ func _initialize() -> void:
 		print("no roster entry for ", char_id)
 		quit(1)
 		return
-	await _render(character, clip, out_fps)
+	await _render(character, clip, out_fps, cam_offset)
 	print("clip render done")
 	quit()
 
 
-func _render(character: CharacterData, clip: StringName, out_fps: int) -> void:
+func _render(character: CharacterData, clip: StringName, out_fps: int, cam_offset: Vector3) -> void:
 	var vp := SubViewport.new()
 	vp.size = SIZE
 	vp.own_world_3d = true
@@ -94,7 +101,8 @@ func _render(character: CharacterData, clip: StringName, out_fps: int) -> void:
 	var pelvis_idx := skeleton.find_bone("pelvis")
 	if pelvis_idx < 0:
 		pelvis_idx = skeleton.find_bone("spine_01")
-	var cam_offset := Vector3(3.1, 0.55, -0.5) # side-3/4: punch extends across frame, not at camera
+	# cam_offset parsed from CLI args at the top (default side-3/4: punch extends
+	# across frame, not at camera)
 	for i in 3:
 		await process_frame
 
